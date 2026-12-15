@@ -58,7 +58,7 @@ The wizard remembers the step it was on if closed midway. No step is app-specifi
 - **Remove.** Asks once: "Remove \<clip>? This deletes Qound's copy, not your original file." Removing also frees its hotkey.
 - **Reorder.** Drag a tile; the order is saved at once.
 - **Missing file.** If a copied file was deleted outside Qound, the tile shows a warning badge and playing it shows "File missing. Remove it or add it again."
-- **Empty library (frame 8).** Shows the drop area and Add sound button.
+- **Empty library (frame 7).** Shows the drop area and Add sound button.
 
 ## Playback and hotkeys
 
