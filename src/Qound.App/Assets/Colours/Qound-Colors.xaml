@@ -1,0 +1,88 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Qound colours (Night Amber). Colors and matching brushes. -->
+  <!-- Window background -->
+  <Color x:Key="Brand.NightBlack.Color">#14100D</Color>
+  <SolidColorBrush x:Key="Brand.NightBlack" Color="{StaticResource Brand.NightBlack.Color}"/>
+  <!-- Logo, primary buttons, active states -->
+  <Color x:Key="Brand.AmberOrange.Color">#FF7A2F</Color>
+  <SolidColorBrush x:Key="Brand.AmberOrange" Color="{StaticResource Brand.AmberOrange.Color}"/>
+  <!-- Section labels -->
+  <Color x:Key="Brand.Caramel.Color">#C9894B</Color>
+  <SolidColorBrush x:Key="Brand.Caramel" Color="{StaticResource Brand.Caramel.Color}"/>
+  <!-- Main text -->
+  <Color x:Key="Brand.WarmOffWhite.Color">#F3E9DD</Color>
+  <SolidColorBrush x:Key="Brand.WarmOffWhite" Color="{StaticResource Brand.WarmOffWhite.Color}"/>
+  <!-- Left navigation -->
+  <Color x:Key="Surface.Sidebar.Color">#181310</Color>
+  <SolidColorBrush x:Key="Surface.Sidebar" Color="{StaticResource Surface.Sidebar.Color}"/>
+  <!-- Title bar, page behind dialogs -->
+  <Color x:Key="Surface.TitleBar.Color">#1B1511</Color>
+  <SolidColorBrush x:Key="Surface.TitleBar" Color="{StaticResource Surface.TitleBar.Color}"/>
+  <!-- Cards, inputs, clip tiles -->
+  <Color x:Key="Surface.Card.Color">#1F1813</Color>
+  <SolidColorBrush x:Key="Surface.Card" Color="{StaticResource Surface.Card.Color}"/>
+  <!-- Menus, key chips -->
+  <Color x:Key="Surface.Raised.Color">#241C16</Color>
+  <SolidColorBrush x:Key="Surface.Raised" Color="{StaticResource Surface.Raised.Color}"/>
+  <!-- Selected nav item -->
+  <Color x:Key="Surface.Selected.Color">#2A2019</Color>
+  <SolidColorBrush x:Key="Surface.Selected" Color="{StaticResource Surface.Selected.Color}"/>
+  <!-- Playing tile, selected option -->
+  <Color x:Key="Surface.ActiveTile.Color">#2A1C12</Color>
+  <SolidColorBrush x:Key="Surface.ActiveTile" Color="{StaticResource Surface.ActiveTile.Color}"/>
+  <!-- Dividers -->
+  <Color x:Key="Border.Subtle.Color">#2E251D</Color>
+  <SolidColorBrush x:Key="Border.Subtle" Color="{StaticResource Border.Subtle.Color}"/>
+  <!-- Inputs, buttons, slider track -->
+  <Color x:Key="Border.Default.Color">#3A2F25</Color>
+  <SolidColorBrush x:Key="Border.Default" Color="{StaticResource Border.Default.Color}"/>
+  <!-- Dialogs, menus, key chips -->
+  <Color x:Key="Border.Strong.Color">#4A3C2F</Color>
+  <SolidColorBrush x:Key="Border.Strong" Color="{StaticResource Border.Strong.Color}"/>
+  <!-- Nav labels, secondary text -->
+  <Color x:Key="Text.Secondary.Color">#C9B8A6</Color>
+  <SolidColorBrush x:Key="Text.Secondary" Color="{StaticResource Text.Secondary.Color}"/>
+  <!-- Hints, durations -->
+  <Color x:Key="Text.Muted.Color">#B3A28F</Color>
+  <SolidColorBrush x:Key="Text.Muted" Color="{StaticResource Text.Muted.Color}"/>
+  <!-- Window buttons, off toggles -->
+  <Color x:Key="Text.Disabled.Color">#9C8B79</Color>
+  <SolidColorBrush x:Key="Text.Disabled" Color="{StaticResource Text.Disabled.Color}"/>
+  <!-- Ready, added, live dot -->
+  <Color x:Key="State.Success.Color">#8BDDA4</Color>
+  <SolidColorBrush x:Key="State.Success" Color="{StaticResource State.Success.Color}"/>
+  <!-- Hotkey conflict text -->
+  <Color x:Key="State.Error.Color">#FF8A7A</Color>
+  <SolidColorBrush x:Key="State.Error" Color="{StaticResource State.Error.Color}"/>
+  <!-- Key box in conflict -->
+  <Color x:Key="State.ErrorBorder.Color">#FF6B5A</Color>
+  <SolidColorBrush x:Key="State.ErrorBorder" Color="{StaticResource State.ErrorBorder.Color}"/>
+  <!-- Remove from library -->
+  <Color x:Key="State.Danger.Color">#FF9C66</Color>
+  <SolidColorBrush x:Key="State.Danger" Color="{StaticResource State.Danger.Color}"/>
+  <!-- Level 0-65% -->
+  <Color x:Key="Meter.Green.Color">#2BE33F</Color>
+  <SolidColorBrush x:Key="Meter.Green" Color="{StaticResource Meter.Green.Color}"/>
+  <!-- Level 65-85% -->
+  <Color x:Key="Meter.Yellow.Color">#FFD21F</Color>
+  <SolidColorBrush x:Key="Meter.Yellow" Color="{StaticResource Meter.Yellow.Color}"/>
+  <!-- Level 85-100% -->
+  <Color x:Key="Meter.Red.Color">#FF3B2F</Color>
+  <SolidColorBrush x:Key="Meter.Red" Color="{StaticResource Meter.Red.Color}"/>
+  <!-- Unlit green -->
+  <Color x:Key="Meter.GreenOff.Color">#173A1E</Color>
+  <SolidColorBrush x:Key="Meter.GreenOff" Color="{StaticResource Meter.GreenOff.Color}"/>
+  <!-- Unlit yellow -->
+  <Color x:Key="Meter.YellowOff.Color">#3A330F</Color>
+  <SolidColorBrush x:Key="Meter.YellowOff" Color="{StaticResource Meter.YellowOff.Color}"/>
+  <!-- Unlit red -->
+  <Color x:Key="Meter.RedOff.Color">#3A1512</Color>
+  <SolidColorBrush x:Key="Meter.RedOff" Color="{StaticResource Meter.RedOff.Color}"/>
+  <!-- Tile waveform, not playing -->
+  <Color x:Key="Waveform.Idle.Color">#5A4A3B</Color>
+  <SolidColorBrush x:Key="Waveform.Idle" Color="{StaticResource Waveform.Idle.Color}"/>
+  <!-- Behind dialogs (62% black) -->
+  <Color x:Key="Overlay.Dim.Color">#9E0A0806</Color>
+  <SolidColorBrush x:Key="Overlay.Dim" Color="{StaticResource Overlay.Dim.Color}"/>
+</ResourceDictionary>

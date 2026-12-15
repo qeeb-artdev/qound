@@ -25,7 +25,7 @@ You need the current .NET LTS SDK on Windows.
 dotnet restore
 dotnet build -c Release
 dotnet test
-dotnet run --project src/QSound.App
+dotnet run --project src/Qound.App
 ```
 
 ## Privacy
@@ -35,4 +35,4 @@ Your mic audio is never saved to disk.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Third-party libraries, VB-CABLE and fonts are listed in [CREDITS.md](CREDITS.md).
