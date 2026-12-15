@@ -13,16 +13,19 @@ and all UI text. Do not use the old names "Q-sound" or "QSound".
 
 ## Sources of truth (read before building a feature)
 
-| Doc | Use it for |
-|---|---|
-| [Brief](https://claude.ai/artifact/6BEaw36FN4sRWcDaKRM5wN) | Product decisions and scope. **The brief wins** over every other doc. |
-| [Design canvas](https://claude.ai/artifact/L4cd1zdDd4bqJvHuaSp5RZ) | THE app flow: 28 numbered frames (setup, library, mixer, settings, uninstall) plus the chosen logo (A). Build screens to match it. |
-| [UI spec](https://claude.ai/artifact/2mZDkp1ZJWXmpquwcqaXmC) | Type, colour tokens, spacing, layout, component states, and the frame to view map. |
-| [Behaviour spec](https://claude.ai/artifact/G1Tca4EKVGqmDdvKcTW1WD) | Defaults, what every action does, edge cases and exact error messages. |
-| Asset Pack | Logos, `Qound.ico`, tray icon, `Qound-Colors.xaml`, fonts. Kept by the owner outside the repo; copy the needed files into `src/Qound.App/Assets/`. |
+Read the in-repo copies first. The online docs are the originals and the place to see the visual design.
+
+| In-repo file | Online original | Use it for |
+|---|---|---|
+| [docs/brief.md](docs/brief.md) | [Brief](https://claude.ai/artifact/6BEaw36FN4sRWcDaKRM5wN) | Product decisions and scope. **The brief wins** over every other doc. |
+| [docs/app-flow.md](docs/app-flow.md) | [Design canvas](https://claude.ai/artifact/L4cd1zdDd4bqJvHuaSp5RZ) | THE app flow: 28 numbered frames (setup, library, mixer, settings, uninstall) plus the chosen logo (A). The file lists the screens; open the canvas to see them and build screens to match it. |
+| [DESIGN.md](DESIGN.md) | [UI spec](https://claude.ai/artifact/2mZDkp1ZJWXmpquwcqaXmC) | Type, colour tokens, spacing, layout, component states, and the frame to view map. |
+| [docs/behaviour-spec.md](docs/behaviour-spec.md) | [Behaviour spec](https://claude.ai/artifact/G1Tca4EKVGqmDdvKcTW1WD) | Defaults, what every action does, edge cases and exact error messages. |
+| `src/Qound.App/Assets/` | Asset Pack | Logos, `Qound.ico`, tray icon, `Qound-Colors.xaml`, fonts. The full pack is kept by the owner outside the repo; copy any other needed files into `src/Qound.App/Assets/`. |
 
 Do not use the older PRD or the older storyboard; both are superseded by the docs above. If the docs disagree, follow
-the brief and ask the owner rather than guessing.
+the brief and ask the owner rather than guessing. When a decision changes, update the online doc and its in-repo copy
+together.
 
 ## Stack
 
