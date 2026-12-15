@@ -35,6 +35,12 @@ think it is worth if you find it useful. See https://vb-audio.com/Services/licen
 The Plus Jakarta Sans files in `src/Qound.App/Assets/Fonts/` are static Regular, Medium, SemiBold and Bold cuts made
 from the variable font, because WPF does not support variable font weights.
 
+## Icons
+
+| Name | Used for | Licence | Link |
+|---|---|---|---|
+| Lucide, © Lucide Icons and Contributors | UI icons (library grid, sliders, settings, close, info, alert), copied into the app as WPF geometry | ISC; icons derived from Feather are MIT, © Cole Bemis ([licence](src/Qound.App/Assets/Icons/Lucide-LICENSE.txt)) | https://lucide.dev |
+
 ## Test tools (not shipped with the app)
 
 | Name | Licence |
@@ -42,3 +48,4 @@ from the variable font, because WPF does not support variable font weights.
 | xUnit | Apache 2.0 |
 | Microsoft.NET.Test.Sdk | MIT |
 | coverlet | MIT |
+| Microsoft.Extensions.TimeProvider.Testing | MIT |
