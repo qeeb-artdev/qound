@@ -1,12 +1,14 @@
 # Qound UI spec
 
 > In-repo copy of the [Qound UI spec](https://claude.ai/artifact/2mZDkp1ZJWXmpquwcqaXmC) (Claude Doc), taken on 2026-12-15. If this file and the online doc ever differ, ask the owner which one is current.
+>
+> Updated 2026-12-15 with the owner's answers in [docs/core-build-plan.md](docs/core-build-plan.md#decisions) (fonts, meters, tray icon). The online doc has the same changes.
 
 Exact visual rules for building the Qound WPF app so it matches the [design canvas](https://claude.ai/artifact/L4cd1zdDd4bqJvHuaSp5RZ) (screen list: [docs/app-flow.md](docs/app-flow.md); behaviour: [docs/behaviour-spec.md](docs/behaviour-spec.md)). Dark theme only in v1. Colours and fonts ship in the Asset Pack, which the owner keeps outside the repo; the files the app needs are copied into `src/Qound.App/Assets/`.
 
 ## Type
 
-All app text uses Plus Jakarta Sans (Fonts\\PlusJakartaSans\[wght\].ttf, bundled as a WPF resource). Sora Bold is used only inside the QounD wordmark artwork, never for UI text. Sizes are WPF device-independent pixels.
+All app text uses Plus Jakarta Sans, bundled as WPF resources in four static cuts made from the variable font: `Fonts\PlusJakartaSans-Regular.ttf` (400), `-Medium.ttf` (500), `-SemiBold.ttf` (600) and `-Bold.ttf` (700). WPF can't use the weights of a variable font, so the variable file `PlusJakartaSans[wght].ttf` is not shipped. Sora Bold is used only inside the QounD wordmark artwork, never for UI text. Sizes are WPF device-independent pixels.
 
 | Style | Size | Weight | Line height | Used for |
 | --- | --- | --- | --- | --- |
@@ -104,7 +106,7 @@ Hover lightens a surface by one step; pressed darkens it by one step; keyboard f
 | Key chip | Surface.Raised, Border.Strong, 2 px bottom border | n/a | Shown on tiles, in dialogs and menus |
 | Hotkey dialog | Compact, key box with the pressed keys | n/a | Free key: no message. Taken key: key box border State.ErrorBorder, one line "Num1 used by Airhorn. Use another key." in State.Error under it, no background, Save disabled |
 | Context menu | Surface.Raised, Border.Strong, clip name at top, dividers in Border.Default | Item hover #3A2A1C | Remove in State.Danger |
-| Level meter | 24 stripes, 2 px gaps, 10 px high, under the Personal and Others sliders | Lit stripes by level, unlit in the Off colours | The highest level holds one lit stripe for 1.5 s. Shown only while Test runs |
+| Level meter | 24 stripes, 2 px gaps, 10 px high, under the Personal and Others sliders, and a Mic meter beside Mic Voice | Lit stripes by level, unlit in the Off colours | The highest level holds one lit stripe for 1.5 s. Shown only while Test runs |
 | Status note | Small text with a check icon in State.Success | n/a | "6 sounds added" plus skipped files on the right |
 | Warning box | #2E2214 fill, #6A4A22 border, #F0D9B5 text | n/a | Used only for the VB-CABLE note in setup |
 
@@ -118,11 +120,12 @@ UI icons are simple 24 px line icons, 2 px stroke, round caps, drawn at 14 to 16
 | --- | --- | --- |
 | App icon | App-Icon\\Qound.ico | Project ApplicationIcon, window icon, installer, Start menu |
 | Tray icon | Tray-Icon\\Qound-tray.ico | NotifyIcon in the tray |
+| Tray icon, hotkeys off | The dimmed tray icon in the Asset Pack's Tray-Icon folder (copy it into `src/Qound.App/Assets/Icons/`) | Tray while clip hotkeys are off, with the tooltip "Qound · Hotkeys off" |
 | Title bar mark | Logo\\SVG\\Qound-brandmark-amber.svg | Title bar, About page, welcome screen (as a WPF DrawingImage) |
 | Wordmark | Logo\\SVG\\Qound-wordmark-on-dark.svg | Title bar next to the mark, installer |
 | Combomark | Logo\\SVG\\Qound-combomark-on-dark.svg | README, GitHub social image, installer banner |
 | Colours | Colours\\Qound-Colors.xaml | App.xaml merged dictionary |
-| Font | Fonts\\PlusJakartaSans\[wght\].ttf | Embedded font resource, set as the default FontFamily |
+| Font | Fonts\\PlusJakartaSans-Regular, -Medium, -SemiBold and -Bold .ttf (static cuts made from the variable font) | Embedded font resources, set as the default FontFamily |
 
 ## Screens
 
