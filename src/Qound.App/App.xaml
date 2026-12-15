@@ -1,9 +1,22 @@
-﻿<Application x:Class="Qound.App.App"
+<Application x:Class="Qound.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:Qound.App"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-         
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- Night Amber colour tokens. Use these, never hard-coded colours. -->
+                <ResourceDictionary Source="Assets/Colours/Qound-Colors.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Plus Jakarta Sans for all app text (Regular, Medium, SemiBold, Bold). -->
+            <FontFamily x:Key="Font.App">pack://application:,,,/Assets/Fonts/#Plus Jakarta Sans</FontFamily>
+
+            <!-- Logo images (dark backgrounds). -->
+            <BitmapImage x:Key="Logo.Brandmark.Amber" UriSource="pack://application:,,,/Assets/Logo/Qound-brandmark-amber-1024.png" />
+            <BitmapImage x:Key="Logo.Brandmark.OffWhite" UriSource="pack://application:,,,/Assets/Logo/Qound-brandmark-offwhite-1024.png" />
+            <BitmapImage x:Key="Logo.Wordmark" UriSource="pack://application:,,,/Assets/Logo/Qound-wordmark-on-dark-1600.png" />
+            <BitmapImage x:Key="Logo.Combomark" UriSource="pack://application:,,,/Assets/Logo/Qound-combomark-on-dark-2000.png" />
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

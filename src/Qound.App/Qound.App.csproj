@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\Qound.Core\Qound.Core.csproj" />
@@ -12,6 +12,14 @@
     <UseWPF>true</UseWPF>
     <!-- Lets the app build (not run) on non-Windows machines. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationIcon>Assets\Icons\Qound.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Brand files from the Qound Asset Pack, built into the app. -->
+    <Resource Include="Assets\Icons\*.ico" />
+    <Resource Include="Assets\Logo\*.png" />
+    <Resource Include="Assets\Fonts\*.ttf" />
+  </ItemGroup>
 
 </Project>
