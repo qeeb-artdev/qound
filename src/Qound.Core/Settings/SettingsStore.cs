@@ -1,6 +1,5 @@
-using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Serialization;
+using Qound.Core.Storage;
 
 namespace Qound.Core.Settings;
 
@@ -12,17 +11,7 @@ public sealed class SettingsStore
 {
     public const string FileName = "settings.json";
     public const string BadFileName = "settings.bad.json";
-    public const string TempFileName = "settings.json.tmp";
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-        WriteIndented = true,
-        // Keeps keys like "Ctrl+Alt+Q" readable in the file instead of "Ctrl\u002BAlt\u002BQ". The file is local, never HTML.
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        Converters = { new JsonStringEnumConverter() },
-    };
+    public const string TempFileName = FileName + AtomicFile.TempSuffix;
 
     private readonly object gate = new();
     private QoundSettings current = new();
@@ -37,8 +26,7 @@ public sealed class SettingsStore
     }
 
     /// <summary>The real Qound data folder: %AppData%\Qound.</summary>
-    public static string DefaultFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppInfo.ProductName);
+    public static string DefaultFolder => AppPaths.DataFolder;
 
     /// <summary>A store for the real %AppData%\Qound folder.</summary>
     public static SettingsStore CreateDefault() => new(DefaultFolder);
@@ -84,7 +72,7 @@ public sealed class SettingsStore
             QoundSettings? loaded;
             try
             {
-                loaded = JsonSerializer.Deserialize<QoundSettings>(json, JsonOptions);
+                loaded = JsonSerializer.Deserialize<QoundSettings>(json, QoundJson.Options);
             }
             catch (JsonException)
             {
@@ -138,47 +126,8 @@ public sealed class SettingsStore
         return true;
     }
 
-    private void Write(QoundSettings settings)
-    {
-        Directory.CreateDirectory(Folder);
-        try
-        {
-            using (var stream = new FileStream(TempFilePath, FileMode.Create, FileAccess.Write, FileShare.None))
-            {
-                JsonSerializer.Serialize(stream, settings.Normalize(), JsonOptions);
-                stream.Flush(flushToDisk: true);
-            }
-
-            if (File.Exists(FilePath))
-            {
-                File.Replace(TempFilePath, FilePath, destinationBackupFileName: null);
-            }
-            else
-            {
-                File.Move(TempFilePath, FilePath);
-            }
-        }
-        catch
-        {
-            TryDeleteTemp();
-            throw;
-        }
-    }
-
-    private void TryDeleteTemp()
-    {
-        try
-        {
-            if (File.Exists(TempFilePath))
-            {
-                File.Delete(TempFilePath);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // The old settings.json is still intact; a stale temp file is overwritten by the next save.
-        }
-    }
+    private void Write(QoundSettings settings) =>
+        AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(settings.Normalize(), QoundJson.Options));
 
     private void KeepBadFile()
     {
