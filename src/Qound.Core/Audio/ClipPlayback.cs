@@ -7,17 +7,56 @@ public sealed class ClipPlayback
     private readonly int outputCount;
     private int remaining;
     private float volume;
+    private volatile bool stopped;
 
-    internal ClipPlayback(string name, float volume, int outputCount)
+    internal ClipPlayback(Guid clipId, string name, float volume, int outputCount, TimeSpan? duration)
     {
+        ClipId = clipId;
         Name = name;
+        Duration = duration > TimeSpan.Zero ? duration : null;
         this.volume = volume;
         this.outputCount = outputCount;
         remaining = outputCount;
     }
 
+    /// <summary>The library clip this plays, or Guid.Empty for a sound that is not a library clip.</summary>
+    public Guid ClipId { get; }
+
     /// <summary>The clip name given when it was played.</summary>
     public string Name { get; }
+
+    /// <summary>How long the clip plays, or null when the decoder can't tell.</summary>
+    public TimeSpan? Duration { get; }
+
+    /// <summary>True once <see cref="Stop"/> was called. The clip may still be ending on an output for one buffer.</summary>
+    public bool IsStopped => stopped;
+
+    /// <summary>
+    /// How far the clip has played on the Speaker. 0 once it is stopped or finished, so a tile never shows a stale bar.
+    /// Lock-free; read it from the UI timer.
+    /// </summary>
+    public TimeSpan Position
+    {
+        get
+        {
+            if (stopped || IsFinished)
+            {
+                return TimeSpan.Zero;
+            }
+
+            ClipSource? first;
+            lock (sources)
+            {
+                first = sources.Count > 0 ? sources[0] : null;
+            }
+
+            return first is null ? TimeSpan.Zero : TimeSpan.FromSeconds((double)first.FramesRead / AudioFormat.EngineRate);
+        }
+    }
+
+    /// <summary>Position as a share of Duration, 0 to 1. 0 when the duration is unknown.</summary>
+    public double Progress =>
+        Duration is { } duration ? Math.Clamp(Position.TotalSeconds / duration.TotalSeconds, 0d, 1d) : 0d;
 
     /// <summary>True once the clip has ended on every output.</summary>
     public bool IsFinished => Volatile.Read(ref remaining) == 0;
@@ -48,6 +87,7 @@ public sealed class ClipPlayback
     /// <summary>Stops the clip on every output. It ends within one audio buffer.</summary>
     public void Stop()
     {
+        stopped = true;
         lock (sources)
         {
             foreach (var source in sources)

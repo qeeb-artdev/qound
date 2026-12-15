@@ -13,10 +13,13 @@ internal sealed class ClipSource : ISampleProvider
     private volatile bool stopped;
     private int ended;
     private float volume;
+    private readonly int channels;
+    private long framesRead;
 
     public ClipSource(IClipStream stream, float volume, Action onEnded)
     {
         this.stream = stream;
+        channels = stream.WaveFormat.Channels;
         this.volume = volume;
         this.onEnded = onEnded;
     }
@@ -30,6 +33,9 @@ internal sealed class ClipSource : ISampleProvider
     }
 
     public void Stop() => stopped = true;
+
+    /// <summary>Frames played so far. Written only by the audio thread, read by any thread.</summary>
+    public long FramesRead => Volatile.Read(ref framesRead);
 
     public int Read(Span<float> buffer)
     {
@@ -57,6 +63,7 @@ internal sealed class ClipSource : ISampleProvider
             return 0;
         }
 
+        Volatile.Write(ref framesRead, framesRead + read / channels);
         var gain = volume;
         if (gain != 1f)
         {

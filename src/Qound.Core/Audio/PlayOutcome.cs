@@ -21,6 +21,11 @@ public enum PlayError
 public sealed record PlayOutcome(ClipPlayback? Playback, PlayError Error, string? Message, bool VirtualMicMissing)
 {
     public bool Started => Playback is not null;
+
+    /// <summary>
+    /// True when the press stopped the clip instead of playing it (the "Stop it" rule). Not an error: nothing to show.
+    /// </summary>
+    public bool StoppedPlaying { get; init; }
 }
 
 /// <summary>The exact wording from the behaviour spec.</summary>
