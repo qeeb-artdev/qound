@@ -1,0 +1,64 @@
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Qound.App.Services;
+using Qound.Core.Presentation;
+
+namespace Qound.App.Shell;
+
+/// <summary>The main window: navigation, the page on show, the message bar and the status card.</summary>
+public sealed partial class ShellViewModel : ObservableObject
+{
+    [ObservableProperty]
+    private NavItemViewModel selectedNavItem;
+
+    public ShellViewModel(MessageQueue messages, UiDispatcher ui, StatusCardText statusCard)
+    {
+        NavItems =
+        [
+            new NavItemViewModel("Library", Icon("Icon.Library")),
+            new NavItemViewModel("Mixer", Icon("Icon.Mixer")),
+            new NavItemViewModel("Settings", Icon("Icon.Settings")),
+        ];
+        selectedNavItem = NavItems[0];
+        MessageBar = new MessageBarViewModel(messages, ui);
+        StatusCard = new StatusCardViewModel(statusCard);
+    }
+
+    /// <summary>Library, Mixer and Settings. There is no Routing page.</summary>
+    public ObservableCollection<NavItemViewModel> NavItems { get; }
+
+    public MessageBarViewModel MessageBar { get; }
+
+    public StatusCardViewModel StatusCard { get; }
+
+    private static Geometry Icon(string key) => (Geometry)Application.Current.FindResource(key);
+}
+
+/// <summary>One sidebar item and the page it opens. Each page is a placeholder until its own PR.</summary>
+public sealed class NavItemViewModel(string title, Geometry icon)
+{
+    public string Title { get; } = title;
+
+    public Geometry Icon { get; } = icon;
+
+    public PlaceholderPageViewModel Page { get; } = new(title);
+}
+
+/// <summary>A page that isn't built yet: its title and one line saying so.</summary>
+public sealed class PlaceholderPageViewModel(string title)
+{
+    public string Title { get; } = title;
+
+    public string Note => "This page isn't built yet.";
+}
+
+/// <summary>The sidebar status card, from <see cref="StatusCardText"/> in Core.</summary>
+public sealed partial class StatusCardViewModel : ObservableObject
+{
+    [ObservableProperty]
+    private StatusCardText text;
+
+    public StatusCardViewModel(StatusCardText text) => this.text = text;
+}

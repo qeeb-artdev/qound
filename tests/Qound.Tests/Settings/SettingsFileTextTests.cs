@@ -5,7 +5,8 @@ namespace Qound.Tests.Settings;
 
 /// <summary>
 /// Guards the exact text of settings.json, so moving the JSON options or the atomic write never changes what users
-/// have on disk. The expected text was taken from the build before the shared options existed.
+/// have on disk. The expected text was taken from the build before the shared options existed; the windowBounds block
+/// was added on purpose with the window size and position (Q24).
 /// </summary>
 public sealed class SettingsFileTextTests : IDisposable
 {
@@ -31,7 +32,14 @@ public sealed class SettingsFileTextTests : IDisposable
           "micDeviceId": "",
           "virtualMicDeviceId": "",
           "setupCompleted": false,
-          "setupStep": 0
+          "setupStep": 0,
+          "windowBounds": {
+            "left": null,
+            "top": null,
+            "width": 1120,
+            "height": 700,
+            "maximized": false
+          }
         }
         """;
 

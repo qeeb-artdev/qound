@@ -85,6 +85,11 @@ public sealed record QoundSettings
     /// <summary>The setup step the wizard was on when it was closed midway. 0 is the first step.</summary>
     public int SetupStep { get; init; }
 
+    // Window
+
+    /// <summary>The main window's size and position, remembered when it closes. Centred 1120 x 700 by default.</summary>
+    public WindowBounds WindowBounds { get; init; } = new();
+
     /// <summary>
     /// Returns a copy that is safe to use: percents clamped to 0 to 100, the setup step not below 0, unknown choices set back to their default, missing text
     /// made empty, and the version set to <see cref="CurrentVersion"/>.
@@ -105,6 +110,7 @@ public sealed record QoundSettings
         SpeakerDeviceId = SpeakerDeviceId ?? "",
         MicDeviceId = MicDeviceId ?? "",
         VirtualMicDeviceId = VirtualMicDeviceId ?? "",
+        WindowBounds = (WindowBounds ?? new WindowBounds()).Normalize(),
     };
 
     private static int Percent(int value) => Math.Clamp(value, 0, 100);
