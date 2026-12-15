@@ -66,6 +66,8 @@ public sealed class NAudioClipLoader : IClipLoader
 
         public WaveFormat WaveFormat => converted.WaveFormat;
 
+        public TimeSpan? Duration => reader.TotalTime > TimeSpan.Zero ? reader.TotalTime : null;
+
         public int Read(Span<float> buffer) => converted.Read(buffer);
 
         public void Dispose() => reader.Dispose();

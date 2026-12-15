@@ -51,7 +51,7 @@ public class ClipPlayerTests
     }
 
     [Fact]
-    public void Each_output_gets_the_clip_at_its_own_sample_rate()
+    public void Each_output_gets_the_clip_at_the_48_khz_engine_rate()
     {
         var outputs = new FakeOutputs(speakerRate: 48000, virtualMicRate: 44100);
         var loader = new FakeLoader();
@@ -61,7 +61,7 @@ public class ClipPlayerTests
 
         player.Play(new ClipRequest("a.wav", "A"));
 
-        Assert.Equal(new[] { ("a.wav", 48000), ("a.wav", 44100) }, loader.Opens);
+        Assert.Equal(new[] { ("a.wav", 48000), ("a.wav", 48000) }, loader.Opens);
     }
 
     [Fact]
@@ -269,11 +269,8 @@ public class ClipPlayerTests
     [Fact]
     public void If_one_output_cannot_open_the_clip_nothing_plays_anywhere()
     {
-        var outputs = new FakeOutputs(speakerRate: 48000, virtualMicRate: 44100);
-        var loader = new FakeLoader();
-        using var player = new ClipPlayer(outputs, loader);
-        player.Start();
-        loader.AddDamagedAtRate("a.wav", badRate: 44100, frames: 100, level: 0.5f);
+        var (player, outputs, loader) = Create();
+        loader.AddFailsOnSecondOpen("a.wav", frames: 100, level: 0.5f);
 
         var outcome = player.Play(new ClipRequest("a.wav", "A"));
 

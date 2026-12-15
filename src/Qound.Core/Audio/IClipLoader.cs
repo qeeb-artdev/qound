@@ -5,6 +5,8 @@ namespace Qound.Core.Audio;
 /// <summary>A decoded clip, streamed as 32-bit float stereo at the sample rate that was asked for.</summary>
 public interface IClipStream : ISampleProvider, IDisposable
 {
+    /// <summary>How long the clip plays, or null when the decoder can't tell.</summary>
+    TimeSpan? Duration => null;
 }
 
 /// <summary>Opens a sound file ready to be mixed.</summary>

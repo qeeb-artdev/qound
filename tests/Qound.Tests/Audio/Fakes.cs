@@ -31,6 +31,9 @@ internal sealed class FakeRenderer : IAudioRenderer
         return buffer;
     }
 
+    /// <summary>Reads into a buffer the test owns, so nothing is allocated by the pull itself.</summary>
+    public int PullInto(float[] buffer) => Source!.Read(buffer.AsSpan());
+
     public void Dispose() => Disposed = true;
 }
 
@@ -79,6 +82,8 @@ internal sealed class FakeClipStream : IClipStream
 
     public float Level { get; }
 
+    public TimeSpan? Duration { get; init; }
+
     public bool Disposed { get; private set; }
 
     public WaveFormat WaveFormat { get; }
@@ -105,18 +110,29 @@ internal sealed class FakeLoader : IClipLoader
     public List<FakeClipStream> Streams { get; } = new();
 
     public void AddClip(string path, int frames, float level) =>
+        clips[path] = rate => Track(new FakeClipStream(rate, frames, level)
+        {
+            Duration = TimeSpan.FromSeconds((double)frames / rate),
+        });
+
+    /// <summary>A clip whose decoder can't tell its length.</summary>
+    public void AddClipWithoutDuration(string path, int frames, float level) =>
         clips[path] = rate => Track(new FakeClipStream(rate, frames, level));
+
+    /// <summary>Opens fine for the first output and fails for the second.</summary>
+    public void AddFailsOnSecondOpen(string path, int frames, float level)
+    {
+        var opens = 0;
+        clips[path] = rate => ++opens % 2 == 0
+            ? throw new InvalidDataException("not a sound")
+            : Track(new FakeClipStream(rate, frames, level));
+    }
 
     public void AddMissing(string path) =>
         clips[path] = _ => throw new FileNotFoundException("missing", path);
 
     public void AddDamaged(string path) =>
         clips[path] = _ => throw new InvalidDataException("not a sound");
-
-    public void AddDamagedAtRate(string path, int badRate, int frames, float level) =>
-        clips[path] = rate => rate == badRate
-            ? throw new InvalidDataException("not a sound")
-            : Track(new FakeClipStream(rate, frames, level));
 
     public void AddChunky(string path, int frames, float level, int maxFramesPerRead) =>
         clips[path] = rate => Track(new FakeClipStream(rate, frames, level, maxFramesPerRead: maxFramesPerRead));

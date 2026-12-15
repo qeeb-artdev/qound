@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Qound.Core.Settings;
 
 namespace Qound.Core.Audio;
 
@@ -15,6 +16,7 @@ public sealed class ClipPlayer : IDisposable
     private OutputBus? virtualMic;
     private float personalVolume = 1f;
     private float othersVolume = 1f;
+    private readonly object playGate = new();
     private bool started;
 
     public ClipPlayer(IOutputFactory outputs, IClipLoader loader)
@@ -96,58 +98,91 @@ public sealed class ClipPlayer : IDisposable
     }
 
     /// <summary>
+    /// What a press does when that clip is already playing (Settings > Audio). Restart by default. Set by the app from
+    /// settings; applies to the next press.
+    /// </summary>
+    public PlayingClipRule PlayingClipRule { get; set; } = PlayingClipRule.Restart;
+
+    /// <summary>
     /// Plays the clip once to every open output, and returns at once. A missing or damaged file does not throw: the
-    /// outcome carries the message to show.
+    /// outcome carries the message to show. When the same clip is already playing, <see cref="PlayingClipRule"/>
+    /// decides: Restart stops every copy of it on both outputs before the new one starts, Stop stops them and starts
+    /// nothing, Overlap plays another copy. Other clips are never touched.
     /// </summary>
     public PlayOutcome Play(ClipRequest request)
     {
         var speakerBus = speaker ?? throw new InvalidOperationException("Call Start before Play.");
         var virtualBus = virtualMic;
         var volume = Math.Clamp(request.Volume, 0f, ClipRequest.MaxVolume);
-
-        // Open every stream first, so a bad file starts nothing on any output.
         var buses = virtualBus is null ? new[] { speakerBus } : new[] { speakerBus, virtualBus };
-        var streams = new List<IClipStream>(buses.Length);
-        try
+
+        // One press at a time, so two quick presses can't both restart the clip.
+        lock (playGate)
         {
-            foreach (var bus in buses)
+            var playing = PlayingCopiesOf(request.ClipId);
+            if (playing.Count > 0 && PlayingClipRule == PlayingClipRule.Stop)
             {
-                var stream = loader.Open(request.Path, bus.SampleRate);
-                streams.Add(stream);
-                if (stream.WaveFormat.Channels != 2 || stream.WaveFormat.SampleRate != bus.SampleRate)
+                StopEach(playing);
+                return new PlayOutcome(null, PlayError.None, null, virtualBus is null) { StoppedPlaying = true };
+            }
+
+            // Open every stream first, so a bad file starts nothing on any output and stops nothing either.
+            var streams = new List<IClipStream>(buses.Length);
+            try
+            {
+                foreach (var bus in buses)
                 {
-                    throw new InvalidDataException("The clip was not converted to the output format.");
+                    var stream = loader.Open(request.Path, AudioFormat.EngineRate);
+                    streams.Add(stream);
+                    if (stream.WaveFormat.Channels != AudioFormat.Channels || stream.WaveFormat.SampleRate != bus.SampleRate)
+                    {
+                        throw new InvalidDataException("The clip was not converted to the engine format.");
+                    }
                 }
             }
-        }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-        {
-            DisposeAll(streams);
-            return new PlayOutcome(null, PlayError.FileMissing, ClipMessages.FileMissing, false);
-        }
-        catch (Exception)
-        {
-            DisposeAll(streams);
-            return new PlayOutcome(null, PlayError.CannotDecode, ClipMessages.CannotDecode(request.Name), false);
-        }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                DisposeAll(streams);
+                return new PlayOutcome(null, PlayError.FileMissing, ClipMessages.FileMissing, false);
+            }
+            catch (Exception)
+            {
+                DisposeAll(streams);
+                return new PlayOutcome(null, PlayError.CannotDecode, ClipMessages.CannotDecode(request.Name), false);
+            }
 
-        var playback = new ClipPlayback(request.Name, volume, buses.Length);
-        active[playback] = 0;
-        playback.Finished += (_, _) => active.TryRemove(playback, out _);
+            // Restart: every old copy is marked stopped on both outputs before the new one joins either mixer. A mixer
+            // adds an input only between buffers, and a stopped source gives nothing in the next one, so the two copies
+            // are never heard together on the Speaker or on CABLE Input.
+            if (PlayingClipRule == PlayingClipRule.Restart)
+            {
+                StopEach(playing);
+            }
 
-        var sources = new List<ClipSource>(buses.Length);
-        for (var i = 0; i < buses.Length; i++)
-        {
-            sources.Add(playback.CreateSource(streams[i]));
+            var playback = new ClipPlayback(request.ClipId, request.Name, volume, buses.Length, streams[0].Duration);
+            active[playback] = 0;
+            playback.Finished += (_, _) => active.TryRemove(playback, out _);
+
+            var sources = new List<ClipSource>(buses.Length);
+            for (var i = 0; i < buses.Length; i++)
+            {
+                sources.Add(playback.CreateSource(streams[i]));
+            }
+
+            for (var i = 0; i < buses.Length; i++)
+            {
+                buses[i].Add(sources[i]);
+            }
+
+            return new PlayOutcome(playback, PlayError.None, null, virtualBus is null);
         }
-
-        for (var i = 0; i < buses.Length; i++)
-        {
-            buses[i].Add(sources[i]);
-        }
-
-        return new PlayOutcome(playback, PlayError.None, null, virtualBus is null);
     }
+
+    /// <summary>The largest Speaker sample since the last call (0 when there is no Speaker), then starts again from 0.</summary>
+    public float TakeSpeakerPeak() => speaker?.TakePeakLevel() ?? 0f;
+
+    /// <summary>The largest Virtual Mic sample since the last call (0 when there is none), then starts again from 0.</summary>
+    public float TakeVirtualMicPeak() => virtualMic?.TakePeakLevel() ?? 0f;
 
     /// <summary>Stops every clip that is playing.</summary>
     public void StopAll()
@@ -166,6 +201,19 @@ public sealed class ClipPlayer : IDisposable
         speaker = null;
         virtualMic = null;
         started = false;
+    }
+
+    private List<ClipPlayback> PlayingCopiesOf(Guid clipId) =>
+        clipId == Guid.Empty
+            ? []
+            : active.Keys.Where(p => p.ClipId == clipId && !p.IsStopped && !p.IsFinished).ToList();
+
+    private static void StopEach(List<ClipPlayback> playbacks)
+    {
+        foreach (var playback in playbacks)
+        {
+            playback.Stop();
+        }
     }
 
     private static void DisposeAll(List<IClipStream> streams)
