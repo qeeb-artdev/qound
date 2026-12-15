@@ -25,7 +25,7 @@ You need the current .NET LTS SDK on Windows.
 dotnet restore
 dotnet build -c Release
 dotnet test
-dotnet run --project src/QSound.App
+dotnet run --project src/Qound.App
 ```
 
 ## Privacy
