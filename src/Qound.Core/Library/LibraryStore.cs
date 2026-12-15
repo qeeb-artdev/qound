@@ -66,22 +66,31 @@ public sealed class LibraryStore
                 return Rebuild();
             }
 
-            return new LibraryLoadResult(Clean(file.Clips ?? []), null);
+            return new LibraryLoadResult(Clean(file.Clips ?? []), null)
+            {
+                DeleteLater = CleanDeleteLater(file.DeleteLater),
+            };
         }
     }
 
     /// <summary>Writes the clips, in this order, to library.json atomically. Throws if the write fails.</summary>
-    public void Save(IEnumerable<Clip> clips)
+    public void Save(IEnumerable<Clip> clips) => Save(clips, []);
+
+    /// <summary>
+    /// Writes the clips, in this order, and the file names still waiting to be deleted, to library.json atomically.
+    /// Throws if the write fails.
+    /// </summary>
+    public void Save(IEnumerable<Clip> clips, IEnumerable<string> deleteLater)
     {
         lock (gate)
         {
-            Write(clips.ToList());
+            Write(clips.ToList(), deleteLater.ToList());
         }
     }
 
-    private void Write(IReadOnlyList<Clip> clips)
+    private void Write(IReadOnlyList<Clip> clips, IReadOnlyList<string>? deleteLater = null)
     {
-        var file = new LibraryFile { Clips = clips };
+        var file = new LibraryFile { Clips = clips, DeleteLater = deleteLater is { Count: > 0 } ? deleteLater : null };
         AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(file, QoundJson.Options));
     }
 
@@ -159,6 +168,13 @@ public sealed class LibraryStore
         return result;
     }
 
+    /// <summary>
+    /// Keeps only plain file names, without repeats. Anything else could point outside the Sounds folder, so it is
+    /// dropped and never deleted.
+    /// </summary>
+    private static IReadOnlyList<string> CleanDeleteLater(IEnumerable<string?>? names) =>
+        (names ?? []).Where(ClipFileNames.IsPlain).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     private void KeepBadFile()
     {
         try
@@ -177,6 +193,9 @@ public sealed class LibraryStore
 /// <param name="Message">The exact message to show, or null when nothing went wrong.</param>
 public sealed record LibraryLoadResult(IReadOnlyList<Clip> Clips, string? Message)
 {
+    /// <summary>Plain file names in Sounds left from removed clips, still to be deleted. Never a path.</summary>
+    public IReadOnlyList<string> DeleteLater { get; init; } = [];
+
     /// <summary>True when library.json was damaged and the list was rebuilt from the Sounds folder.</summary>
     public bool WasRebuilt => Message is not null;
 }
