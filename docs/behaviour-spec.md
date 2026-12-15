@@ -52,7 +52,7 @@ The wizard remembers the step it was on if closed midway. No step is app-specifi
 
 ## Library
 
-- **Adding clips.** Add sound, drag and drop onto the window, or drop a folder; a dropped folder includes its subfolders, taken in path order. Accepted: MP3, WAV, OGG and FLAC. Each file is **copied** into `%AppData%\Qound\Sounds`; the original is never moved or changed. Clip name = file name without extension.
+- **Adding clips.** Add sounds, drag and drop onto the window, or drop a folder; a dropped folder includes its subfolders, taken in path order. Accepted: MP3, WAV, OGG and FLAC. Each file is **copied** into `%AppData%\Qound\Sounds`; the original is never moved or changed. Clip name = file name without extension.
 - **Added and skipped files.** After the import, a status note says "6 sounds added" ("1 sound added" for one). Unsupported or unreadable files are not added; the same note lists them: "2 files skipped (not a supported sound)" ("1 file skipped (not a supported sound)" for one) with a Show list link.
 - **Duplicates.** Any clip whose name is already taken, whatever its content, is added again as "Name (2)", then "Name (3)"; Qound does not block it and does not compare file contents.
 - **Long clips.** Anything is allowed. Clips over 10 minutes show the note "Over 10 minutes" in the tile's details, nothing more.
@@ -64,7 +64,7 @@ The wizard remembers the step it was on if closed midway. No step is app-specifi
 - **Reorder.** Drag a tile; the order is saved at once.
 - **Missing file.** If a copied file was deleted outside Qound, the tile shows a warning badge and playing it shows "File missing. Remove it or add it again."
 - **Damaged file.** A clip that can't be decoded gets a warning badge. The badge is not saved: Qound checks the file again the next time it is played.
-- **Empty library (frame 7).** Shows the drop area and Add sound button.
+- **Empty library (frame 7).** Shows the drop area and Add sounds button.
 - **Library file.** `library.json` keeps the clips in tile order, each with its name, its copy's file name, its volume and its hotkey (written as on the key chip, for example "Ctrl+Num1"). If the file is damaged, Qound keeps it as `library.bad.json`, rebuilds the list from the files in `Sounds` (names from the file names, no hotkeys, volume 100%) and shows "Your library was rebuilt because its file was damaged."
 
 ## Playback and hotkeys
