@@ -137,21 +137,88 @@ public class ClipPlayerFollowupTests
         Assert.NotSame(first, second);
     }
 
+    // Owner decision 2026-12-15: a different clip stops the one playing, so clips never stack. This replaces the
+    // earlier "different clips play together" behaviour, whatever the pressed-again rule is.
     [Theory]
     [InlineData(PlayingClipRule.Restart)]
     [InlineData(PlayingClipRule.Stop)]
-    public void Different_clips_are_not_affected_by_the_rule(PlayingClipRule rule)
+    [InlineData(PlayingClipRule.Overlap)]
+    public void Another_clip_stops_the_one_playing_on_both_outputs(PlayingClipRule rule)
     {
         var (player, outputs, loader) = Create(rule);
         loader.AddClip("a.wav", frames: 1000, level: 0.25f);
-        loader.AddClip("b.wav", frames: 1000, level: 0.25f);
+        loader.AddClip("b.wav", frames: 1000, level: 0.5f);
         var a = player.Play(Request("a.wav", A)).Playback!;
+        PullBoth(outputs, 100);
 
         var b = player.Play(Request("b.wav", B));
 
         Assert.True(b.Started);
+        Assert.True(a.IsStopped);
+        // Only B is heard from the next buffer on: 0.75 would mean the clips stacked.
+        AssertAll(outputs.Speaker.Pull(1000), 0.5f);
+        AssertAll(outputs.VirtualMic!.Pull(1000), 0.5f);
+        PullBoth(outputs, 10);
+        Assert.True(a.IsFinished);
+        Assert.Equal(0, player.ActiveCount);
+    }
+
+    [Fact]
+    public void Another_clip_stops_every_copy_left_by_overlap()
+    {
+        var (player, _, loader) = Create(PlayingClipRule.Overlap);
+        loader.AddClip("a.wav", frames: 1000, level: 0.25f);
+        loader.AddClip("b.wav", frames: 1000, level: 0.25f);
+        var first = player.Play(Request("a.wav", A)).Playback!;
+        var second = player.Play(Request("a.wav", A)).Playback!;
+
+        player.Play(Request("b.wav", B));
+
+        Assert.True(first.IsStopped);
+        Assert.True(second.IsStopped);
+    }
+
+    [Fact]
+    public void A_bad_file_for_another_clip_stops_nothing()
+    {
+        var (player, outputs, loader) = Create();
+        loader.AddClip("a.wav", frames: 1000, level: 0.25f);
+        loader.AddMissing("gone.wav");
+        loader.AddDamaged("bad.wav");
+        var a = player.Play(Request("a.wav", A)).Playback!;
+
+        Assert.Equal(PlayError.FileMissing, player.Play(Request("gone.wav", B)).Error);
+        Assert.Equal(PlayError.CannotDecode, player.Play(Request("bad.wav", Guid.NewGuid())).Error);
+
         Assert.False(a.IsStopped);
+        AssertAll(outputs.Speaker.Pull(10), 0.25f);
+    }
+
+    [Fact]
+    public void A_clip_does_not_stop_sounds_without_a_clip_id()
+    {
+        var (player, outputs, loader) = Create();
+        loader.AddClip("chime.wav", frames: 1000, level: 0.25f);
+        loader.AddClip("a.wav", frames: 1000, level: 0.25f);
+        var chime = player.Play(new ClipRequest("chime.wav", "Chime")).Playback!;
+
+        player.Play(Request("a.wav", A));
+
+        Assert.False(chime.IsStopped);
         AssertAll(outputs.Speaker.Pull(10), 0.5f);
+    }
+
+    [Fact]
+    public void A_sound_without_a_clip_id_does_not_stop_a_clip()
+    {
+        var (player, _, loader) = Create();
+        loader.AddClip("a.wav", frames: 1000, level: 0.25f);
+        loader.AddClip("chime.wav", frames: 1000, level: 0.25f);
+        var a = player.Play(Request("a.wav", A)).Playback!;
+
+        player.Play(new ClipRequest("chime.wav", "Chime"));
+
+        Assert.False(a.IsStopped);
     }
 
     [Theory]

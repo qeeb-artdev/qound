@@ -72,7 +72,7 @@ The wizard remembers the step it was on if closed midway. No step is app-specifi
 - **Play once.** A click on a tile or its hotkey plays the clip once to both outputs: Speaker at Personal volume and Virtual Mic at Others volume, each times the clip volume. It stops when it ends. There is no loop. Personal and Others scale clips only; they never change the Mic Voice.
 - **Playing state.** The tile shows a progress bar and the amber outline while it plays. The now playing bar says "to you + your mic", or "to you" when there is no virtual mic.
 - **Pressing a clip that is playing.** Follows the setting "When a playing clip is pressed again": Restart it (default), Stop it, or Play another copy on top.
-- **Several clips.** Different clips can play together and are mixed.
+- **Several clips.** Clips don't stack: pressing another clip stops the one that is playing, then plays the new one. A missing or damaged file stops nothing. Stop all still stops everything. Decided 2026-12-15 after the owner's hand test.
 - **Stop all.** The Stop all button or its hotkey (default Pause) stops every clip at once.
 - **Mic Voice.** The user's real mic is mixed into the Virtual Mic under the clips when Mic Voice is on, at its own Volume slider level; the Others slider does not change it. Off sends only clips. The user does not hear their own voice on the Speaker.
 - **Setting a hotkey (frame 12).** The dialog waits for a key or a combo. A free combo shows no message; Save keeps it.
