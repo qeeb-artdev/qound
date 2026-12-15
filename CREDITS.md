@@ -8,6 +8,8 @@ This file is the source text for the About page in the app.
 | Name | Used for | Licence | Link |
 |---|---|---|---|
 | NAudio | Playing clips and reading the mic (WASAPI) | MIT | https://github.com/naudio/NAudio |
+| NAudio.Vorbis | Reading OGG clips | MIT, © Andrew Ward | https://github.com/naudio/Vorbis |
+| NVorbis | Ogg Vorbis decoder used by NAudio.Vorbis | MIT, © Andrew Ward | https://github.com/NVorbis/NVorbis |
 | RNNoise | Noise cancellation, Standard | BSD 3-Clause, © Xiph.Org Foundation, Jean-Marc Valin and contributors | https://gitlab.xiph.org/xiph/rnnoise |
 | DeepFilterNet | Noise cancellation, High quality | MIT or Apache 2.0 (your choice), © Hendrik Schröter and contributors | https://github.com/Rikorose/DeepFilterNet |
 | CommunityToolkit.Mvvm | App structure (MVVM) | MIT, © .NET Foundation and contributors | https://github.com/CommunityToolkit/dotnet |
