@@ -1,9 +1,12 @@
 using System.IO;
 using System.Reflection;
 using System.Windows;
+using Qound.App.Library;
 using Qound.App.Services;
 using Qound.App.Shell;
+using Qound.Core.Audio;
 using Qound.Core.Audio.Devices;
+using Qound.Core.Library;
 using Qound.Core.Logging;
 using Qound.Core.Presentation;
 using Qound.Core.Settings;
@@ -12,8 +15,8 @@ using Qound.Core.Storage;
 namespace Qound.App;
 
 /// <summary>
-/// The composition root: creates Qound's parts by hand (no DI container), loads settings and opens the main window.
-/// Audio is not started yet; the startup only reads the device list to fill the status card.
+/// The composition root: creates Qound's parts by hand (no DI container), loads settings and the library, starts the
+/// clip player and opens the main window. If no speaker can be opened, Qound still opens and says so on a click.
 /// </summary>
 internal sealed class AppHost : IDisposable
 {
@@ -25,7 +28,13 @@ internal sealed class AppHost : IDisposable
         Log = new FileLog(AppPaths.LogsFolder, time);
         Settings = SettingsStore.CreateDefault();
         Messages = new MessageQueue(time);
+        Library = ClipLibrary.CreateDefault();
     }
+
+    public ClipLibrary Library { get; }
+
+    /// <summary>The clip player, or null when no speaker could be opened.</summary>
+    public ClipPlayer? Player { get; private set; }
 
     public FileLog Log { get; }
 
@@ -41,8 +50,13 @@ internal sealed class AppHost : IDisposable
         Log.Info($"Qound {Version()} started. Settings {settingsState}. Playback devices {playbackDeviceCount}. CABLE Input {(cableInputFound ? "found" : "not found")}.");
 
         var ui = new UiDispatcher(Application.Current.Dispatcher);
+        Player = StartPlayer();
+        var presenter = new LibraryPresenter(Library, Messages, Player is { } player ? player.Play : null);
+        LoadLibrary(presenter);
+        var libraryPage = new LibraryViewModel(presenter, ui, ex => Log.Error("Adding sounds failed.", ex));
+
         var statusState = cableInputFound ? StatusCardState.Ready : StatusCardState.NoVirtualMic;
-        var shell = new ShellViewModel(Messages, ui, StatusCardText.For(statusState, Settings.Current.NoiseCancellation));
+        var shell = new ShellViewModel(Messages, ui, StatusCardText.For(statusState, Settings.Current.NoiseCancellation), libraryPage);
 
         var bounds = WindowPlacement.Fit(Settings.Current.WindowBounds, ScreenWorkAreas.Get());
         var window = new MainWindow(shell, bounds);
@@ -54,6 +68,7 @@ internal sealed class AppHost : IDisposable
     public void Dispose()
     {
         Log.Info("Qound closed.");
+        Player?.Dispose();
         Messages.Dispose();
     }
 
@@ -76,6 +91,52 @@ internal sealed class AppHost : IDisposable
             Log.Error("Settings could not be read; using the defaults.", ex);
             return "unreadable";
         }
+    }
+
+    /// <summary>Opens the Speaker and CABLE Input and keeps them open. Null, with the error logged, if that fails.</summary>
+    private ClipPlayer? StartPlayer()
+    {
+        var player = new ClipPlayer(new WasapiOutputFactory(), new NAudioClipLoader())
+        {
+            PlayingClipRule = Settings.Current.PlayingClipRule,
+        };
+        try
+        {
+            player.Start();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("No speaker could be opened; clips won't play.", ex);
+            player.Dispose();
+            return null;
+        }
+
+        Settings.Changed += (_, e) => player.PlayingClipRule = e.NewSettings.PlayingClipRule;
+        return player;
+    }
+
+    /// <summary>
+    /// Loads library.json (a rebuilt library shows its message), then fills in unknown lengths in the background.
+    /// </summary>
+    private void LoadLibrary(LibraryPresenter presenter)
+    {
+        try
+        {
+            var result = Library.Load();
+            presenter.ShowLoadMessage(result);
+            Log.Info($"Library {(result.WasRebuilt ? "rebuilt" : "loaded")}: {result.Clips.Count} clips.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("The library could not be read.", ex);
+            return;
+        }
+
+        _ = Library.ProbeUnknownAsync().ContinueWith(
+            task => Log.Error("Probing clips failed.", task.Exception),
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted,
+            TaskScheduler.Default);
     }
 
     private bool FindCableInput(out int playbackDeviceCount)

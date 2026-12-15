@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:Qound.App.Controls"
         xmlns:shell="clr-namespace:Qound.App.Shell"
+        xmlns:library="clr-namespace:Qound.App.Library"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=shell:ShellViewModel}"
         Title="Qound"
@@ -25,6 +26,11 @@
                 <TextBlock Style="{StaticResource Text.Body}" Foreground="{StaticResource Text.Muted}"
                            Margin="0,8,0,0" Text="{Binding Note}" />
             </StackPanel>
+        </DataTemplate>
+
+        <!-- The Library page (frames 7 to 9). -->
+        <DataTemplate DataType="{x:Type library:LibraryViewModel}">
+            <library:LibraryView />
         </DataTemplate>
 
         <!-- A nav item: icon (Amber when selected) and label. -->

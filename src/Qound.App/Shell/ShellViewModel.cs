@@ -13,11 +13,11 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     private NavItemViewModel selectedNavItem;
 
-    public ShellViewModel(MessageQueue messages, UiDispatcher ui, StatusCardText statusCard)
+    public ShellViewModel(MessageQueue messages, UiDispatcher ui, StatusCardText statusCard, object libraryPage)
     {
         NavItems =
         [
-            new NavItemViewModel("Library", Icon("Icon.Library")),
+            new NavItemViewModel("Library", Icon("Icon.Library"), libraryPage),
             new NavItemViewModel("Mixer", Icon("Icon.Mixer")),
             new NavItemViewModel("Settings", Icon("Icon.Settings")),
         ];
@@ -36,14 +36,14 @@ public sealed partial class ShellViewModel : ObservableObject
     private static Geometry Icon(string key) => (Geometry)Application.Current.FindResource(key);
 }
 
-/// <summary>One sidebar item and the page it opens. Each page is a placeholder until its own PR.</summary>
-public sealed class NavItemViewModel(string title, Geometry icon)
+/// <summary>One sidebar item and the page it opens. A page that isn't built yet is a placeholder.</summary>
+public sealed class NavItemViewModel(string title, Geometry icon, object? page = null)
 {
     public string Title { get; } = title;
 
     public Geometry Icon { get; } = icon;
 
-    public PlaceholderPageViewModel Page { get; } = new(title);
+    public object Page { get; } = page ?? new PlaceholderPageViewModel(title);
 }
 
 /// <summary>A page that isn't built yet: its title and one line saying so.</summary>
