@@ -23,4 +23,18 @@
 
     <!-- circle-exclamation-point (formerly circle-alert): error message -->
     <Geometry x:Key="Icon.Alert">M22 12a10 10 0 1 1 -20 0a10 10 0 1 1 20 0z M12 8v4 M12 16h0.01</Geometry>
+    <!-- search: the Library search box -->
+    <Geometry x:Key="Icon.Search">M19 11a8 8 0 1 1 -16 0a8 8 0 1 1 16 0z M21 21l-4.3 -4.3</Geometry>
+
+    <!-- plus: Add sounds -->
+    <Geometry x:Key="Icon.Plus">M5 12h14 M12 5v14</Geometry>
+
+    <!-- folder: the empty library drop zone -->
+    <Geometry x:Key="Icon.Folder">M20 20a2 2 0 0 0 2 -2V8a2 2 0 0 0 -2 -2h-7.9a2 2 0 0 1 -1.69 -0.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0 -2 2v13a2 2 0 0 0 2 2z</Geometry>
+
+    <!-- check: the status note after sounds are added -->
+    <Geometry x:Key="Icon.Check">M20 6L9 17l-5 -5</Geometry>
+
+    <!-- triangle-alert: a tile whose file is missing or can't be played -->
+    <Geometry x:Key="Icon.Warning">M21.73 18l-8 -14a2 2 0 0 0 -3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73 -3z M12 9v4 M12 17h0.01</Geometry>
 </ResourceDictionary>

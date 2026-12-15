@@ -105,9 +105,17 @@ public sealed class ClipPlayer : IDisposable
 
     /// <summary>
     /// Plays the clip once to every open output, and returns at once. A missing or damaged file does not throw: the
-    /// outcome carries the message to show. When the same clip is already playing, <see cref="PlayingClipRule"/>
-    /// decides: Restart stops every copy of it on both outputs before the new one starts, Stop stops them and starts
-    /// nothing, Overlap plays another copy. Other clips are never touched.
+    /// outcome carries the message to show.
+    /// <para>
+    /// A library clip (non-empty ClipId) first stops every other library clip that is playing, so clips never stack
+    /// (owner decision, 2026-12-15). Sounds without a ClipId, such as the test chime, are left alone and never stop
+    /// anything. When the same clip is already playing, <see cref="PlayingClipRule"/> decides: Restart stops every copy
+    /// of it before the new one starts, Stop stops them and starts nothing, Overlap plays another copy on top.
+    /// </para>
+    /// <para>
+    /// Every copy that is stopped is marked stopped on both outputs before the new clip joins either mixer, and a file
+    /// that is missing or can't be decoded stops nothing.
+    /// </para>
     /// </summary>
     public PlayOutcome Play(ClipRequest request)
     {
@@ -151,9 +159,10 @@ public sealed class ClipPlayer : IDisposable
                 return new PlayOutcome(null, PlayError.CannotDecode, ClipMessages.CannotDecode(request.Name), false);
             }
 
-            // Restart: every old copy is marked stopped on both outputs before the new one joins either mixer. A mixer
-            // adds an input only between buffers, and a stopped source gives nothing in the next one, so the two copies
-            // are never heard together on the Speaker or on CABLE Input.
+            // Other clips, and for Restart the old copies of this one, are marked stopped on both outputs before the new
+            // one joins either mixer. A mixer adds an input only between buffers, and a stopped source gives nothing in
+            // the next one, so two clips are never heard together on the Speaker or on CABLE Input.
+            StopEach(PlayingOtherClips(request.ClipId));
             if (PlayingClipRule == PlayingClipRule.Restart)
             {
                 StopEach(playing);
@@ -207,6 +216,12 @@ public sealed class ClipPlayer : IDisposable
         clipId == Guid.Empty
             ? []
             : active.Keys.Where(p => p.ClipId == clipId && !p.IsStopped && !p.IsFinished).ToList();
+
+    /// <summary>Library clips other than <paramref name="clipId"/> that are playing. None for a sound without an id.</summary>
+    private List<ClipPlayback> PlayingOtherClips(Guid clipId) =>
+        clipId == Guid.Empty
+            ? []
+            : active.Keys.Where(p => p.ClipId != Guid.Empty && p.ClipId != clipId && !p.IsStopped && !p.IsFinished).ToList();
 
     private static void StopEach(List<ClipPlayback> playbacks)
     {

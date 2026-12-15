@@ -4,8 +4,9 @@
                     xmlns:system="clr-namespace:System;assembly=mscorlib">
     <!--
         Shared styles from DESIGN.md "Components and states". Colour tokens only (Assets/Colours/Qound-Colors.xaml),
-        never raw hex. Only what the shell uses so far: text styles, focus ring, disabled state, icons, icon button,
-        nav items and scrollbars. Buttons, input, toggle, slider and context menu come with the pages that use them.
+        never raw hex. What the shell and the Library page use so far: text styles, focus ring, disabled state, icons,
+        icon, primary and link buttons, search input, key chip, clip tile, nav items and scrollbars. Toggle, slider and
+        context menu come with the pages that use them.
     -->
 
     <!-- Disabled controls drop to 45% opacity and ignore input. -->
@@ -98,6 +99,164 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="{StaticResource Opacity.Disabled}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Text.SectionTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="LineHeight" Value="22" />
+        <Setter Property="Foreground" Value="{StaticResource Brand.WarmOffWhite}" />
+    </Style>
+
+    <!-- Primary button: Amber fill, Night Black text, 8 radius, 8 x 14 padding, Button type (13 / 700). -->
+    <Style x:Key="Button.Primary" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource Brand.NightBlack}" />
+        <Setter Property="Background" Value="{StaticResource Brand.AmberOrange}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Padding" Value="14,8" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" CornerRadius="8" />
+                        <!-- Hover lightens one step, pressed darkens one step. -->
+                        <Border x:Name="Shade" CornerRadius="8" Opacity="0" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Shade" Property="Background" Value="{StaticResource Brand.WarmOffWhite}" />
+                            <Setter TargetName="Shade" Property="Opacity" Value="0.12" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Shade" Property="Background" Value="{StaticResource Brand.NightBlack}" />
+                            <Setter TargetName="Shade" Property="Opacity" Value="0.12" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="{StaticResource Opacity.Disabled}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Link button: small Amber text with no box, for "Show list". -->
+    <Style x:Key="Button.Link" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource Brand.AmberOrange}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <ContentPresenter x:Name="Text" />
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource Brand.WarmOffWhite}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+        Search input: Surface.Card, Border.Default, 8 radius, 7 x 10 padding, search icon, placeholder (Tag) in
+        Text.Muted. Focus: Amber border.
+    -->
+    <Style x:Key="Input.Search" TargetType="TextBox">
+        <Setter Property="Foreground" Value="{StaticResource Brand.WarmOffWhite}" />
+        <Setter Property="CaretBrush" Value="{StaticResource Brand.WarmOffWhite}" />
+        <Setter Property="SelectionBrush" Value="{StaticResource Brand.AmberOrange}" />
+        <Setter Property="Background" Value="{StaticResource Surface.Card}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Border.Default}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="10,7">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:Icon Data="{StaticResource Icon.Search}" Width="15" Height="15" Margin="0,0,8,0"
+                                           Foreground="{StaticResource Text.Muted}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="Placeholder" Grid.Column="1" Text="{TemplateBinding Tag}"
+                                       Foreground="{StaticResource Text.Muted}" VerticalAlignment="Center"
+                                       IsHitTestVisible="False" Visibility="Collapsed" />
+                            <ScrollViewer x:Name="PART_ContentHost" Grid.Column="1" VerticalAlignment="Center"
+                                          Focusable="False" HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollBarVisibility="Hidden" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Text" Value="">
+                            <Setter TargetName="Placeholder" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Brand.AmberOrange}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="{StaticResource Opacity.Disabled}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Key chip: Surface.Raised, Border.Strong with a 2 px bottom border, 5 radius, 0 x 6 padding, 11 / 700. -->
+    <Style x:Key="KeyChip" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource Surface.Raised}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Border.Strong}" />
+        <Setter Property="BorderThickness" Value="1,1,1,2" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Padding" Value="6,0" />
+        <Setter Property="MinHeight" Value="17" />
+        <Setter Property="TextElement.FontSize" Value="11" />
+        <Setter Property="TextElement.FontWeight" Value="Bold" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource Brand.WarmOffWhite}" />
+    </Style>
+
+    <!--
+        Clip tile: a button so a click or Enter plays it. Surface.Card, 1 px border, 10 radius, 12 padding.
+        Hover: Border.Strong.
+    -->
+    <Style x:Key="Button.Tile" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource Brand.WarmOffWhite}" />
+        <Setter Property="Background" Value="{StaticResource Surface.Card}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Border.Subtle}" />
+        <Setter Property="Padding" Value="12,10" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Stretch" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Border.Strong}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{StaticResource Brand.NightBlack}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

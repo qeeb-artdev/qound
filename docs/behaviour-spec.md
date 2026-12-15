@@ -52,7 +52,7 @@ The wizard remembers the step it was on if closed midway. No step is app-specifi
 
 ## Library
 
-- **Adding clips.** Add sound, drag and drop onto the window, or drop a folder; a dropped folder includes its subfolders, taken in path order. Accepted: MP3, WAV, OGG and FLAC. Each file is **copied** into `%AppData%\Qound\Sounds`; the original is never moved or changed. Clip name = file name without extension.
+- **Adding clips.** Add sounds, drag and drop onto the window, or drop a folder; a dropped folder includes its subfolders, taken in path order. Accepted: MP3, WAV, OGG and FLAC. Each file is **copied** into `%AppData%\Qound\Sounds`; the original is never moved or changed. Clip name = file name without extension.
 - **Added and skipped files.** After the import, a status note says "6 sounds added" ("1 sound added" for one). Unsupported or unreadable files are not added; the same note lists them: "2 files skipped (not a supported sound)" ("1 file skipped (not a supported sound)" for one) with a Show list link.
 - **Duplicates.** Any clip whose name is already taken, whatever its content, is added again as "Name (2)", then "Name (3)"; Qound does not block it and does not compare file contents.
 - **Long clips.** Anything is allowed. Clips over 10 minutes show the note "Over 10 minutes" in the tile's details, nothing more.
@@ -64,7 +64,7 @@ The wizard remembers the step it was on if closed midway. No step is app-specifi
 - **Reorder.** Drag a tile; the order is saved at once.
 - **Missing file.** If a copied file was deleted outside Qound, the tile shows a warning badge and playing it shows "File missing. Remove it or add it again."
 - **Damaged file.** A clip that can't be decoded gets a warning badge. The badge is not saved: Qound checks the file again the next time it is played.
-- **Empty library (frame 7).** Shows the drop area and Add sound button.
+- **Empty library (frame 7).** Shows the drop area and Add sounds button.
 - **Library file.** `library.json` keeps the clips in tile order, each with its name, its copy's file name, its volume and its hotkey (written as on the key chip, for example "Ctrl+Num1"). If the file is damaged, Qound keeps it as `library.bad.json`, rebuilds the list from the files in `Sounds` (names from the file names, no hotkeys, volume 100%) and shows "Your library was rebuilt because its file was damaged."
 
 ## Playback and hotkeys
@@ -72,7 +72,7 @@ The wizard remembers the step it was on if closed midway. No step is app-specifi
 - **Play once.** A click on a tile or its hotkey plays the clip once to both outputs: Speaker at Personal volume and Virtual Mic at Others volume, each times the clip volume. It stops when it ends. There is no loop. Personal and Others scale clips only; they never change the Mic Voice.
 - **Playing state.** The tile shows a progress bar and the amber outline while it plays. The now playing bar says "to you + your mic", or "to you" when there is no virtual mic.
 - **Pressing a clip that is playing.** Follows the setting "When a playing clip is pressed again": Restart it (default), Stop it, or Play another copy on top.
-- **Several clips.** Different clips can play together and are mixed.
+- **Several clips.** Clips don't stack: pressing another clip stops the one that is playing, then plays the new one. A missing or damaged file stops nothing. Stop all still stops everything. Decided 2026-12-15 after the owner's hand test.
 - **Stop all.** The Stop all button or its hotkey (default Pause) stops every clip at once.
 - **Mic Voice.** The user's real mic is mixed into the Virtual Mic under the clips when Mic Voice is on, at its own Volume slider level; the Others slider does not change it. Off sends only clips. The user does not hear their own voice on the Speaker.
 - **Setting a hotkey (frame 12).** The dialog waits for a key or a combo. A free combo shows no message; Save keeps it.
