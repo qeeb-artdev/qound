@@ -35,4 +35,4 @@ Your mic audio is never saved to disk.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Third-party libraries, VB-CABLE and fonts are listed in [CREDITS.md](CREDITS.md).
