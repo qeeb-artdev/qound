@@ -8,8 +8,8 @@ Guidance for Claude (and other contributors) working in this repository.
 microphone so they can be heard in any app that has a mic picker, while the user hears them on their own speakers.
 It is an original app: do not copy the name, art, layout or wording of any existing soundboard product.
 
-The repository is still called `q-sound` and the solution `QSound`. The product name in all UI text is **Qound**.
-Do not rename the repo, solution or projects unless the owner asks.
+The repository is `qound`; the solution and projects are still named `QSound`. The product name in all UI text is
+**Qound**. Do not rename the solution or projects unless the owner asks.
 
 ## Sources of truth (read before building a feature)
 
