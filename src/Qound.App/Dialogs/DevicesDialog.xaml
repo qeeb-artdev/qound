@@ -1,0 +1,52 @@
+<UserControl x:Class="Qound.App.Dialogs.DevicesDialog"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:dialogs="clr-namespace:Qound.App.Dialogs"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=dialogs:DevicesDialogViewModel}">
+    <!-- Compact dialog (frame 16): Speaker, Mic, and Virtual Mic with real Windows names. -->
+    <UserControl.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CancelCommand}" />
+    </UserControl.InputBindings>
+
+    <Border Width="330" Padding="18" CornerRadius="12"
+            Background="{StaticResource Surface.Card}"
+            BorderBrush="{StaticResource Border.Strong}" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="50" ShadowDepth="20" Direction="270" Color="#000000" Opacity="0.6" />
+        </Border.Effect>
+
+        <StackPanel>
+            <TextBlock FontSize="16" FontWeight="Bold" LineHeight="19.2"
+                       Foreground="{StaticResource Brand.WarmOffWhite}"
+                       Text="{Binding Title}" />
+
+            <TextBlock Style="{StaticResource Text.Label}" Margin="0,14,0,4" Text="Speaker" />
+            <ComboBox x:Name="SpeakerBox" Style="{StaticResource Dropdown.Qound}"
+                      ItemsSource="{Binding Speakers}"
+                      SelectedItem="{Binding SelectedSpeaker}"
+                      AutomationProperties.Name="Speaker" />
+
+            <TextBlock Style="{StaticResource Text.Label}" Margin="0,12,0,4" Text="Mic" />
+            <ComboBox Style="{StaticResource Dropdown.Qound}"
+                      ItemsSource="{Binding Mics}"
+                      SelectedItem="{Binding SelectedMic}"
+                      AutomationProperties.Name="Mic" />
+
+            <TextBlock Style="{StaticResource Text.Label}" Margin="0,12,0,4" Text="Virtual Mic" />
+            <ComboBox Style="{StaticResource Dropdown.Qound}"
+                      ItemsSource="{Binding VirtualMics}"
+                      SelectedItem="{Binding SelectedVirtualMic}"
+                      AutomationProperties.Name="Virtual Mic" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Style="{StaticResource Button.Secondary}" Content="Cancel"
+                        Command="{Binding CancelCommand}" IsCancel="True" />
+                <Button Style="{StaticResource Button.Primary}" Margin="8,0,0,0" Content="Save"
+                        Command="{Binding SaveCommand}" IsDefault="True" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

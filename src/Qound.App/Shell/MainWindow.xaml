@@ -30,12 +30,19 @@
             <hotkeys:HotkeyDialog />
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type dialogs:DevicesDialogViewModel}">
+            <dialogs:DevicesDialog />
+        </DataTemplate>
+
         <!-- A page that isn't built yet. -->
         <DataTemplate DataType="{x:Type shell:PlaceholderPageViewModel}">
             <StackPanel>
                 <TextBlock Style="{StaticResource Text.PageTitle}" Text="{Binding Title}" />
                 <TextBlock Style="{StaticResource Text.Body}" Foreground="{StaticResource Text.Muted}"
                            Margin="0,8,0,0" Text="{Binding Note}" />
+                <Button Style="{StaticResource Button.Secondary}" Margin="0,16,0,0" HorizontalAlignment="Left"
+                        Content="{Binding ActionLabel}" Command="{Binding ActionCommand}"
+                        Visibility="{Binding ActionLabel, Converter={StaticResource CollapsedWhenNull}}" />
             </StackPanel>
         </DataTemplate>
 
