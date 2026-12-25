@@ -1,0 +1,251 @@
+<UserControl x:Class="Qound.App.Settings.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:controls="clr-namespace:Qound.App.Controls"
+             xmlns:settings="clr-namespace:Qound.App.Settings"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=settings:SettingsViewModel}">
+    <!-- Canvas frames 20 to 25: 110 px section nav beside active section content. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+
+        <Style x:Key="Button.SettingsOption" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource Brand.WarmOffWhite}" />
+            <Setter Property="Background" Value="{StaticResource Surface.Card}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Border.Default}" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Box" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Border.Strong}" />
+                            </Trigger>
+                            <Trigger Property="Tag" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{StaticResource Surface.ActiveTile}" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Brand.AmberOrange}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="{StaticResource Opacity.Disabled}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Style="{StaticResource Text.PageTitle}" Text="{Binding Title}" />
+
+        <Grid Grid.Row="1" Margin="0,16,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 110 px Settings section nav (DESIGN "Window and layout") -->
+            <ListBox Grid.Column="0" Style="{StaticResource NavList}" Margin="0,0,14,0"
+                     ItemsSource="{Binding Sections}"
+                     SelectedItem="{Binding SelectedSection}"
+                     ItemContainerStyle="{StaticResource NavItem}"
+                     AutomationProperties.Name="Settings sections">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False">
+                <Grid MaxWidth="640" HorizontalAlignment="Left">
+                    <!-- General (frame 20) -->
+                    <StackPanel Visibility="{Binding IsGeneral, Converter={StaticResource VisibleWhenTrue}}">
+                        <Border Padding="16,14" CornerRadius="10" Background="{StaticResource Surface.Card}"
+                                BorderBrush="{StaticResource Border.Subtle}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Text.Label}" Text="General" />
+
+                                <DockPanel Margin="0,12,0,0">
+                                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource Toggle.Qound}"
+                                              IsChecked="{Binding StartWithWindows, Mode=TwoWay}"
+                                              AutomationProperties.Name="Start with Windows" />
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Text.Body}" FontWeight="SemiBold" Text="Start with Windows" />
+                                        <TextBlock Style="{StaticResource Text.Small}" Text="Starts hidden in the tray so hotkeys are ready." />
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <DockPanel Margin="0,14,0,0">
+                                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource Toggle.Qound}"
+                                              IsChecked="{Binding CloseToTray, Mode=TwoWay}"
+                                              AutomationProperties.Name="Close to tray" />
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Text.Body}" FontWeight="SemiBold" Text="Close to tray" />
+                                        <TextBlock Style="{StaticResource Text.Small}" Text="Keep Qound running in the tray when you close the window." />
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <DockPanel Margin="0,14,0,0">
+                                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource Toggle.Qound}"
+                                              IsChecked="{Binding CheckForUpdates, Mode=TwoWay}"
+                                              AutomationProperties.Name="Check for updates" />
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Text.Body}" FontWeight="SemiBold" Text="Check for updates" />
+                                        <TextBlock Style="{StaticResource Text.Small}" Text="Checks GitHub Releases once a day." />
+                                    </StackPanel>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Audio (frame 21) -->
+                    <StackPanel Visibility="{Binding IsAudio, Converter={StaticResource VisibleWhenTrue}}">
+                        <Border Padding="16,14" CornerRadius="10" Background="{StaticResource Surface.Card}"
+                                BorderBrush="{StaticResource Border.Subtle}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Text.Label}" Text="Devices" />
+
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="96" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Style="{StaticResource Text.Small}" Text="Speaker" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Text.Body}" FontSize="13"
+                                               Text="{Binding SpeakerName}" />
+                                </Grid>
+                                <Grid Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="96" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Style="{StaticResource Text.Small}" Text="Mic" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Text.Body}" FontSize="13"
+                                               Text="{Binding MicName}" />
+                                </Grid>
+                                <Grid Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="96" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Style="{StaticResource Text.Small}" Text="Virtual Mic" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Text.Body}" FontSize="13"
+                                               Text="{Binding VirtualMicName}" />
+                                </Grid>
+
+                                <Button Style="{StaticResource Button.Secondary}" Margin="0,14,0,0"
+                                        HorizontalAlignment="Left" Content="Change devices"
+                                        Command="{Binding ChangeDevicesCommand}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Margin="0,14,0,0" Padding="16,14" CornerRadius="10"
+                                Background="{StaticResource Surface.Card}"
+                                BorderBrush="{StaticResource Border.Subtle}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Text.Label}" Text="When a playing clip is pressed again" />
+                                <StackPanel Margin="0,10,0,0">
+                                    <Button Style="{StaticResource Button.SettingsOption}" Tag="{Binding IsRuleRestart}"
+                                            Command="{Binding SelectRuleRestartCommand}">
+                                        <TextBlock FontSize="13" FontWeight="Bold" Text="{Binding RestartLabel}" />
+                                    </Button>
+                                    <Button Style="{StaticResource Button.SettingsOption}" Margin="0,8,0,0"
+                                            Tag="{Binding IsRuleStop}" Command="{Binding SelectRuleStopCommand}">
+                                        <TextBlock FontSize="13" FontWeight="Bold" Text="{Binding StopLabel}" />
+                                    </Button>
+                                    <Button Style="{StaticResource Button.SettingsOption}" Margin="0,8,0,0"
+                                            Tag="{Binding IsRuleOverlap}" Command="{Binding SelectRuleOverlapCommand}">
+                                        <TextBlock FontSize="13" FontWeight="Bold" Text="{Binding OverlapLabel}" />
+                                    </Button>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Mic (frame 22) placeholder filled in next PR -->
+                    <StackPanel Visibility="{Binding IsMic, Converter={StaticResource VisibleWhenTrue}}">
+                        <TextBlock Style="{StaticResource Text.Body}" Foreground="{StaticResource Text.Muted}"
+                                   Text="Mic settings are added in the next step." />
+                    </StackPanel>
+
+                    <!-- Hotkeys (frame 23) placeholder filled in next PR -->
+                    <StackPanel Visibility="{Binding IsHotkeys, Converter={StaticResource VisibleWhenTrue}}">
+                        <TextBlock Style="{StaticResource Text.Body}" Foreground="{StaticResource Text.Muted}"
+                                   Text="Global hotkey settings are added in the next step." />
+                    </StackPanel>
+
+                    <!-- Library (frame 24) -->
+                    <StackPanel Visibility="{Binding IsLibrary, Converter={StaticResource VisibleWhenTrue}}">
+                        <Border Padding="16,14" CornerRadius="10" Background="{StaticResource Surface.Card}"
+                                BorderBrush="{StaticResource Border.Subtle}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Text.Label}" Text="Library folder" />
+                                <TextBlock Style="{StaticResource Text.Body}" Margin="0,10,0,0"
+                                           Text="Sounds are always copied into Qound's own folder." />
+                                <Border Margin="0,10,0,0" Padding="10,8" CornerRadius="8"
+                                        Background="{StaticResource Surface.Raised}"
+                                        BorderBrush="{StaticResource Border.Default}" BorderThickness="1">
+                                    <TextBlock Style="{StaticResource Text.Small}" Foreground="{StaticResource Text.Secondary}"
+                                               TextWrapping="Wrap" Text="{Binding SoundsFolder}" />
+                                </Border>
+                                <Button Style="{StaticResource Button.Secondary}" Margin="0,12,0,0"
+                                        HorizontalAlignment="Left" Command="{Binding OpenSoundsFolderCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <controls:Icon Data="{StaticResource Icon.FolderOpen}" Width="14" Height="14"
+                                                       Margin="0,0,6,0" />
+                                        <TextBlock Text="Open folder" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- About (frame 25) -->
+                    <StackPanel Visibility="{Binding IsAbout, Converter={StaticResource VisibleWhenTrue}}">
+                        <Border Padding="16,14" CornerRadius="10" Background="{StaticResource Surface.Card}"
+                                BorderBrush="{StaticResource Border.Subtle}" BorderThickness="1">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Image Source="{StaticResource Logo.Brandmark.Amber}" Width="28" Height="28"
+                                           RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" />
+                                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock FontSize="16" FontWeight="Bold" Text="Qound" />
+                                        <TextBlock Style="{StaticResource Text.Small}">
+                                            <Run Text="Version " /><Run Text="{Binding AppVersion, Mode=OneWay}" /><Run Text=" · MIT licence" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <TextBlock Style="{StaticResource Text.Label}" Margin="0,16,0,8" Text="Credits" />
+                                <Border Padding="12,10" CornerRadius="8" Background="{StaticResource Surface.Raised}"
+                                        BorderBrush="{StaticResource Border.Subtle}" BorderThickness="1" MaxHeight="340">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                        <TextBlock Style="{StaticResource Text.Small}" Foreground="{StaticResource Text.Secondary}"
+                                                   TextWrapping="Wrap" Text="{Binding CreditsText}" />
+                                    </ScrollViewer>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

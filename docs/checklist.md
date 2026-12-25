@@ -1,8 +1,8 @@
 # Qound V1 release checklist
 
-Last updated 25 Dec 2026, 8:35 PM (Malaysia time). Repo checked: PRs 1 to 29 merged.
+Last updated 25 Dec 2026, 8:42 PM (Malaysia time). Repo checked: PRs 1 to 30 merged.
 
-**68%**: 27 of 40 steps done, 2 in progress
+**70%**: 28 of 40 steps done, 2 in progress
 
 Legend: `[x]` done, `[ ]` not started, `[ ]` with *(in progress)* = in progress
 
@@ -18,7 +18,7 @@ Legend: `[x]` done, `[ ]` not started, `[ ]` with *(in progress)* = in progress
 - [x] Small fix: brief now says Plus Jakarta Sans, not Manrope
 - [x] Small fix: empty library is frame 7 in the spec and repo ([PR 6](https://github.com/qeeb-artdev/qound/pull/6))
 
-## 2. Repo setup (7 of 8)
+## 2. Repo setup (8 of 8)
 
 - [x] Repo created, renamed to [qound](https://github.com/qeeb-artdev/qound) and cloned locally
 - [x] README rewritten for Qound ([PR 2](https://github.com/qeeb-artdev/qound/pull/2)), description and topics set
@@ -27,7 +27,7 @@ Legend: `[x]` done, `[ ]` not started, `[ ]` with *(in progress)* = in progress
 - [x] Design docs in the repo: brief, behaviour spec, DESIGN.md, app flow ([PR 5](https://github.com/qeeb-artdev/qound/pull/5))
 - [x] Core build plan and owner decisions in the docs ([PR 9](https://github.com/qeeb-artdev/qound/pull/9))
 - [x] Main protected: pull request and passing “Build and test” required
-- [ ] Credits: CREDITS.md merged; About page in the app still to build *(in progress)*
+- [x] Credits: CREDITS.md merged and embedded in Settings > About ([PR 30](https://github.com/qeeb-artdev/qound/pull/30))
 
 ## 3. Build the core (11 of 12)
 
@@ -42,7 +42,7 @@ Legend: `[x]` done, `[ ]` not started, `[ ]` with *(in progress)* = in progress
 - [x] 8\. Noise cancellation Standard (RNNoise) ([PR 25](https://github.com/qeeb-artdev/qound/pull/25))
 - [x] 9\. Noise cancellation High quality (DeepFilterNet) with CPU fallback ([PR 26](https://github.com/qeeb-artdev/qound/pull/26), [PR 27](https://github.com/qeeb-artdev/qound/pull/27))
 - [x] 10\. Tray, close-to-tray dialog, no overlay in full screen ([PR 28](https://github.com/qeeb-artdev/qound/pull/28), [PR 29](https://github.com/qeeb-artdev/qound/pull/29))
-- [ ] 11\. Settings pages and start with Windows
+- [ ] 11\. Settings pages and start with Windows: General, Audio, Library, About done ([PR 30](https://github.com/qeeb-artdev/qound/pull/30)); next Mic and Hotkeys sections *(in progress)*
 
 ## 4. Setup and install (0 of 3)
 

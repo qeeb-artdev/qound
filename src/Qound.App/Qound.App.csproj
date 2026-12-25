@@ -24,6 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\..\CREDITS.md" LogicalName="Qound.App.CREDITS.md" Condition="Exists('..\..\CREDITS.md')" />
     <None Include="..\..\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Link="THIRD-PARTY-NOTICES.txt" Condition="Exists('..\..\THIRD-PARTY-NOTICES.txt')" />
     <None Include="..\..\artifacts\native\*" CopyToOutputDirectory="PreserveNewest" Link="runtimes\win-x64\native\%(Filename)%(Extension)" Condition="Exists('..\..\artifacts\native')" />
   </ItemGroup>

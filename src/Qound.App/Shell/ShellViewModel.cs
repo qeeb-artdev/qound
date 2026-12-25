@@ -28,13 +28,14 @@ public sealed partial class ShellViewModel : ObservableObject
         StatusCardText statusCard,
         object libraryPage,
         object? mixerPage = null,
+        object? settingsPage = null,
         bool hotkeysOn = true)
     {
         NavItems =
         [
             new NavItemViewModel("Library", Icon("Icon.Library"), libraryPage),
             new NavItemViewModel("Mixer", Icon("Icon.Mixer"), mixerPage ?? new PlaceholderPageViewModel("Mixer")),
-            new NavItemViewModel("Settings", Icon("Icon.Settings")),
+            new NavItemViewModel("Settings", Icon("Icon.Settings"), settingsPage ?? new PlaceholderPageViewModel("Settings")),
         ];
         selectedNavItem = NavItems[0];
         areHotkeysOff = !hotkeysOn;
