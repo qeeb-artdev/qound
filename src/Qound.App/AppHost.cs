@@ -6,6 +6,7 @@ using Qound.App.Hotkeys;
 using Qound.App.Library;
 using Qound.App.Mixer;
 using Qound.App.Services;
+using Qound.App.Settings;
 using Qound.App.Shell;
 using Qound.Core.Audio;
 using Qound.Core.Audio.Wasapi;
@@ -42,6 +43,8 @@ internal sealed class AppHost : IDisposable
     private NoiseCancellation effectiveNoiseLevel = NoiseCancellation.Off;
     private ICaptureFactory? captureFactory;
     private MixerPresenter? mixerPresenter;
+    private SettingsPresenter? settingsPresenter;
+    private SettingsViewModel? settingsPage;
     private TrayIconHost? trayIcon;
     private MainWindow? mainWindow;
     private ShellViewModel? shell;
@@ -185,12 +188,19 @@ internal sealed class AppHost : IDisposable
         mixerPresenter.SetUnavailableNoiseLevels(noiseResolution.UnavailableLevels);
         var mixerPage = new MixerViewModel(mixerPresenter, ui, () => dialogBridge?.ShowChangeDevices());
 
+        settingsPresenter = new SettingsPresenter(Settings, Messages, Library.SoundsFolder);
+        settingsPresenter.SetUnavailableNoiseLevels(noiseResolution.UnavailableLevels);
+        settingsPresenter.SetMicAccessUnavailable(resolved.Mic is null || (resolved.VirtualMic is not null && !voicePipeline.IsRunning));
+        settingsPage = new SettingsViewModel(settingsPresenter, ui, () => dialogBridge?.ShowChangeDevices(), Version());
+        settingsPage.UpdateDevices(resolved);
+
         shell = new ShellViewModel(
             Messages,
             ui,
             BuildStatusCard(resolved),
             libraryPage,
             mixerPage,
+            settingsPage,
             Settings.Current.HotkeysOn);
 
         Settings.Changed += (_, e) =>
@@ -230,6 +240,7 @@ internal sealed class AppHost : IDisposable
             {
                 ApplyDevices(next, forceSpeaker: false, forceVirtualMic: false);
                 ApplyMicCapture(next, forceReopen: false);
+                settingsPage?.UpdateDevices(next);
                 ui.Post(() => UpdateStatusCard(next));
             });
         };
@@ -311,6 +322,7 @@ internal sealed class AppHost : IDisposable
         }
 
         trayIcon?.Dispose();
+        settingsPresenter?.Dispose();
         mixerPresenter?.Dispose();
         voicePipeline?.Dispose();
         noiseSwitcher?.Dispose();
