@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Qound.Core.Settings;
 
 namespace Qound.Core.Voice;
@@ -15,6 +16,8 @@ public sealed class NoiseModeSwitcher : IDisposable
     private readonly float[] scratchPrevious = new float[VoicePipeline.FrameSamples];
     private readonly float[] scratchNext = new float[VoicePipeline.FrameSamples];
     private readonly float[] scratchSuppressed = new float[VoicePipeline.FrameSamples];
+    private readonly CpuWatchdog? watchdog;
+    private readonly Action? onHighQualityOverloaded;
     private int requestedMode;
     private int activeMode;
     private float strength = 0.7f;
@@ -23,10 +26,14 @@ public sealed class NoiseModeSwitcher : IDisposable
         INoiseSuppressor? standard,
         INoiseSuppressor? highQuality,
         NoiseCancellation initialMode = NoiseCancellation.Off,
-        float initialStrength = 0.7f)
+        float initialStrength = 0.7f,
+        CpuWatchdog? watchdog = null,
+        Action? onHighQualityOverloaded = null)
     {
         this.standard = standard;
         this.highQuality = highQuality;
+        this.watchdog = watchdog;
+        this.onHighQualityOverloaded = onHighQualityOverloaded;
         standardMixer = standard is not null ? new StrengthMixer(standard.LatencySamples) : null;
         highQualityMixer = highQuality is not null ? new StrengthMixer(highQuality.LatencySamples) : null;
         var effective = NormalizeMode(initialMode);
@@ -44,8 +51,16 @@ public sealed class NoiseModeSwitcher : IDisposable
     }
 
     /// <summary>Requests a mode change; applied cleanly at the boundary of the next 10 ms frame with a crossfade.</summary>
-    public void RequestMode(NoiseCancellation mode) =>
-        Volatile.Write(ref requestedMode, (int)NormalizeMode(mode));
+    public void RequestMode(NoiseCancellation mode)
+    {
+        var normalized = NormalizeMode(mode);
+        if (normalized == NoiseCancellation.HighQuality && ActiveMode != NoiseCancellation.HighQuality)
+        {
+            watchdog?.Reset();
+        }
+
+        Volatile.Write(ref requestedMode, (int)normalized);
+    }
 
     /// <summary>Processes one 480-sample frame on the voice thread with zero heap allocations.</summary>
     public void ProcessFrame(ReadOnlySpan<float> input, Span<float> output)
@@ -91,7 +106,21 @@ public sealed class NoiseModeSwitcher : IDisposable
 
         if (mode == NoiseCancellation.HighQuality && highQuality is not null && highQualityMixer is not null)
         {
+            var start = watchdog is not null ? Stopwatch.GetTimestamp() : 0L;
             highQuality.Process(input, scratchSuppressed);
+            if (watchdog is not null)
+            {
+                var elapsed = Stopwatch.GetElapsedTime(start);
+                if (watchdog.RecordFrame(elapsed, backlogFrames: 0))
+                {
+                    // Dispatch fallback off the voice thread so settings save never blocks audio.
+                    if (onHighQualityOverloaded is { } handler)
+                    {
+                        ThreadPool.QueueUserWorkItem(_ => handler());
+                    }
+                }
+            }
+
             highQualityMixer.Mix(input, scratchSuppressed, output, mixStrength);
             return;
         }

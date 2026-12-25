@@ -1,8 +1,8 @@
 # Qound V1 release checklist
 
-Last updated 25 Dec 2026, 8:15 PM (Malaysia time). Repo checked: PRs 1 to 25 merged.
+Last updated 25 Dec 2026, 8:18 PM (Malaysia time). Repo checked: PRs 1 to 26 merged.
 
-**63%**: 25 of 40 steps done, 2 in progress
+**63%**: 25 of 40 steps done, 3 in progress
 
 Legend: `[x]` done, `[ ]` not started, `[ ]` with *(in progress)* = in progress
 
@@ -40,7 +40,7 @@ Legend: `[x]` done, `[ ]` not started, `[ ]` with *(in progress)* = in progress
 - [x] 6\. Devices: Change devices dialog ([PR 20](https://github.com/qeeb-artdev/qound/pull/20), [PR 21](https://github.com/qeeb-artdev/qound/pull/21))
 - [x] 7\. Mixer: Personal, Others, Mic Voice, Volume, striped meters, Test ([PR 22](https://github.com/qeeb-artdev/qound/pull/22), [PR 23](https://github.com/qeeb-artdev/qound/pull/23), [PR 24](https://github.com/qeeb-artdev/qound/pull/24))
 - [x] 8\. Noise cancellation Standard (RNNoise) ([PR 25](https://github.com/qeeb-artdev/qound/pull/25))
-- [ ] 9\. Noise cancellation High quality (DeepFilterNet) with CPU fallback
+- [ ] 9\. Noise cancellation High quality (DeepFilterNet) with CPU fallback: suppressor, watchdog, CPU fallback done ([PR 26](https://github.com/qeeb-artdev/qound/pull/26)); next 5-second in-memory noise test *(in progress)*
 - [ ] 10\. Tray, close-to-tray dialog, no overlay in full screen
 - [ ] 11\. Settings pages and start with Windows
 
