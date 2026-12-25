@@ -17,7 +17,7 @@ public sealed unsafe class DeepFilterSuppressor : INoiseSuppressor
     public const int DefaultLatencySamples = AudioFormat.EngineRate * 40 / 1000; // 1920 samples = 40 ms
 
     private readonly IntPtr libraryHandle;
-    private readonly delegate* unmanaged[Cdecl]<byte*, float, byte*, IntPtr> createFn;
+    private readonly delegate* unmanaged[Cdecl]<byte*, float, IntPtr> createFn;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, nuint> getFrameLengthFn;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, float*, float*, float> processFn;
     private readonly delegate* unmanaged[Cdecl]<IntPtr, void> freeFn;
@@ -29,7 +29,7 @@ public sealed unsafe class DeepFilterSuppressor : INoiseSuppressor
     private DeepFilterSuppressor(
         IntPtr libraryHandle,
         string modelPath,
-        delegate* unmanaged[Cdecl]<byte*, float, byte*, IntPtr> createFn,
+        delegate* unmanaged[Cdecl]<byte*, float, IntPtr> createFn,
         delegate* unmanaged[Cdecl]<IntPtr, nuint> getFrameLengthFn,
         delegate* unmanaged[Cdecl]<IntPtr, float*, float*, float> processFn,
         delegate* unmanaged[Cdecl]<IntPtr, void> freeFn)
@@ -43,7 +43,7 @@ public sealed unsafe class DeepFilterSuppressor : INoiseSuppressor
         var pathBytes = Encoding.UTF8.GetBytes(modelPath + '\0');
         fixed (byte* pPath = pathBytes)
         {
-            state = this.createFn(pPath, 100f, null);
+            state = this.createFn(pPath, 100f);
         }
 
         if (state == IntPtr.Zero)
@@ -86,7 +86,7 @@ public sealed unsafe class DeepFilterSuppressor : INoiseSuppressor
             var instance = new DeepFilterSuppressor(
                 loaded.Handle,
                 modelPath,
-                (delegate* unmanaged[Cdecl]<byte*, float, byte*, IntPtr>)createPtr,
+                (delegate* unmanaged[Cdecl]<byte*, float, IntPtr>)createPtr,
                 (delegate* unmanaged[Cdecl]<IntPtr, nuint>)frameLenPtr,
                 (delegate* unmanaged[Cdecl]<IntPtr, float*, float*, float>)processPtr,
                 (delegate* unmanaged[Cdecl]<IntPtr, void>)freePtr);

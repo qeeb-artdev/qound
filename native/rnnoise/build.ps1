@@ -25,11 +25,17 @@ if ($hash -ne $meta.SHA256.ToLowerInvariant()) {
     throw "SHA-256 mismatch for RNNoise tarball: expected $($meta.SHA256), got $hash"
 }
 
+if (Test-Path $srcRoot) { Remove-Item -Recurse -Force $srcRoot }
+New-Item -ItemType Directory -Force -Path $srcRoot | Out-Null
 tar -xzf $tarball -C $srcRoot
 $extracted = Get-ChildItem -Directory $srcRoot | Select-Object -First 1
 
 cmake -S $PSScriptRoot -B $buildDir -G "Ninja" -DCMAKE_C_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release "-DRNNOISE_SRC_DIR=$($extracted.FullName)"
+if ($LASTEXITCODE -ne 0) { throw "CMake configure failed for RNNoise." }
 cmake --build $buildDir --config Release
+if ($LASTEXITCODE -ne 0) { throw "CMake build failed for RNNoise." }
 
-Copy-Item (Join-Path $buildDir "rnnoise.dll") (Join-Path $OutDir "rnnoise.dll") -Force
-Write-Host "Built $(Join-Path $OutDir 'rnnoise.dll')"
+$dll = Join-Path $buildDir "rnnoise.dll"
+if (-not (Test-Path $dll)) { throw "Expected $dll after RNNoise build." }
+Copy-Item $dll (Join-Path $OutDir "rnnoise.dll") -Force
+Write-Host "Built $(Join-Path $OutDir 'rnnoise.dll') ($((Get-Item $dll).Length) bytes)"

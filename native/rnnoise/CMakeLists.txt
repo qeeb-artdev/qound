@@ -4,7 +4,7 @@ project(rnnoise C)
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
-file(GLOB RNNOISE_SOURCES
+set(RNNOISE_SOURCES
     "${RNNOISE_SRC_DIR}/src/denoise.c"
     "${RNNOISE_SRC_DIR}/src/rnn.c"
     "${RNNOISE_SRC_DIR}/src/pitch.c"
@@ -24,5 +24,6 @@ target_include_directories(rnnoise PRIVATE
 )
 target_compile_definitions(rnnoise PRIVATE
     RNNOISE_BUILD
+    DLL_EXPORT
     _USE_MATH_DEFINES
 )

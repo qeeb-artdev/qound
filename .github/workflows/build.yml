@@ -10,14 +10,55 @@ permissions:
   contents: read
 
 jobs:
+  native:
+    name: Build native libraries
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cache native artifacts
+        id: native-cache
+        uses: actions/cache@v4
+        with:
+          path: artifacts/native
+          key: native-win-x64-${{ hashFiles('native/**') }}
+
+      - name: Set up MSVC and Clang environment
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build RNNoise (Standard)
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./native/rnnoise/build.ps1
+
+      - name: Build DeepFilterNet (High quality)
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./native/deepfilternet/build.ps1
+
+      - name: Upload native artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qound-native
+          path: artifacts/native/*
+          if-no-files-found: error
+
   build:
     name: Build and test
+    needs: native
     runs-on: windows-latest
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
       DOTNET_NOLOGO: 1
     steps:
       - uses: actions/checkout@v7
+
+      - name: Download native artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: qound-native
+          path: artifacts/native
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -31,3 +72,8 @@ jobs:
 
       - name: Test
         run: dotnet test -c Release --no-build
+
+      - name: Native noise cancellation tests
+        env:
+          QOUND_NATIVE_TEST: "1"
+        run: dotnet test -c Release --no-build --filter Category=Native
