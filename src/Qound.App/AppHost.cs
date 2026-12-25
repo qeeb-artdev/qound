@@ -33,6 +33,10 @@ internal sealed class AppHost : IDisposable
     private Win32HotkeyRegistrar? hotkeyRegistrar;
     private HotkeyService? hotkeyService;
     private VoicePipeline? voicePipeline;
+    private NoiseModeSwitcher? noiseSwitcher;
+    private bool standardNoiseAvailable;
+    private bool highQualityNoiseAvailable;
+    private NoiseCancellation effectiveNoiseLevel = NoiseCancellation.Off;
     private ICaptureFactory? captureFactory;
     private MixerPresenter? mixerPresenter;
     private MainWindow? mainWindow;
@@ -81,6 +85,30 @@ internal sealed class AppHost : IDisposable
         voicePipeline.Source.Enabled = Settings.Current.MicVoiceOn;
         voicePipeline.Source.Volume = Settings.Current.MicVoiceVolume / 100f;
 
+        var (rnnoise, rnnoiseLoad) = RnnoiseSuppressor.TryCreate(AppContext.BaseDirectory);
+        standardNoiseAvailable = rnnoise is not null;
+        highQualityNoiseAvailable = false; // Piece 9 adds DeepFilterNet
+        if (!standardNoiseAvailable)
+        {
+            Log.Info($"RNNoise ({rnnoiseLoad.FullPath}) unavailable: {rnnoiseLoad.Status} ({rnnoiseLoad.Error}).");
+        }
+
+        var noiseResolution = NoiseLevelResolver.Resolve(
+            Settings.Current.NoiseCancellation,
+            standardNoiseAvailable,
+            highQualityNoiseAvailable);
+        effectiveNoiseLevel = noiseResolution.EffectiveLevel;
+        noiseSwitcher = new NoiseModeSwitcher(
+            rnnoise,
+            highQuality: null,
+            effectiveNoiseLevel,
+            Settings.Current.NoiseStrength / 100f);
+        voicePipeline.Suppressor = noiseSwitcher.ProcessFrame;
+        if (noiseResolution.Message is { } noiseMsg)
+        {
+            Messages.ShowInfo(noiseMsg);
+        }
+
         Player = StartPlayer(resolved);
         Player.SetVirtualMicDirectInput(voicePipeline.Source);
         ApplyMicCapture(resolved, forceReopen: true);
@@ -118,6 +146,7 @@ internal sealed class AppHost : IDisposable
             Player is { } vmPeak ? vmPeak.TakeVirtualMicPeak : null,
             voicePipeline is { } vp ? vp.TakeMicPeak : null);
         mixerPresenter.SetMicAccessUnavailable(resolved.Mic is null || (resolved.VirtualMic is not null && !voicePipeline.IsRunning));
+        mixerPresenter.SetUnavailableNoiseLevels(noiseResolution.UnavailableLevels);
         var mixerPage = new MixerViewModel(mixerPresenter, ui, () => dialogBridge?.ShowChangeDevices());
 
         shell = new ShellViewModel(
@@ -134,6 +163,17 @@ internal sealed class AppHost : IDisposable
             {
                 voicePipeline.Source.Enabled = e.NewSettings.MicVoiceOn;
                 voicePipeline.Source.Volume = e.NewSettings.MicVoiceVolume / 100f;
+            }
+
+            if (noiseSwitcher is not null)
+            {
+                var nextNoise = NoiseLevelResolver.Resolve(
+                    e.NewSettings.NoiseCancellation,
+                    standardNoiseAvailable,
+                    highQualityNoiseAvailable);
+                effectiveNoiseLevel = nextNoise.EffectiveLevel;
+                noiseSwitcher.RequestMode(effectiveNoiseLevel);
+                noiseSwitcher.Strength = e.NewSettings.NoiseStrength / 100f;
             }
 
             ui.Post(() =>
@@ -177,6 +217,7 @@ internal sealed class AppHost : IDisposable
 
         mixerPresenter?.Dispose();
         voicePipeline?.Dispose();
+        noiseSwitcher?.Dispose();
         hotkeyService?.Dispose();
         hotkeyRegistrar?.Dispose();
         deviceWatcher?.Dispose();
@@ -189,7 +230,7 @@ internal sealed class AppHost : IDisposable
     private StatusCardText BuildStatusCard(ResolvedDevices resolved) =>
         StatusCardText.For(
             resolved.StatusState,
-            Settings.Current.NoiseCancellation,
+            effectiveNoiseLevel,
             resolved.VirtualMicOutputName,
             isLive: resolved.VirtualMic is not null && voicePipeline is { IsRunning: true } && Settings.Current.MicVoiceOn);
 

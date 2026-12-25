@@ -1,0 +1,35 @@
+# Qound Third-Party Notices
+
+Qound is licensed under the MIT License (see LICENSE).
+Qound distributes or relies on the following open-source components:
+
+--------------------------------------------------------------------------------
+RNNoise (Standard noise cancellation)
+https://gitlab.xiph.org/xiph/rnnoise
+License: BSD 3-Clause
+
+Copyright (c) 2017-2024 Xiph.Org Foundation, Jean-Marc Valin and contributors.
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+3. Neither the name of the copyright holder nor the names of its contributors
+   may be used to endorse or promote products derived from this software without
+   specific prior written permission.
+
+--------------------------------------------------------------------------------
+DeepFilterNet (High quality noise cancellation, optional)
+https://github.com/Rikorose/DeepFilterNet
+License: MIT or Apache-2.0
+Copyright (c) Hendrik Schroter and contributors.
+
+--------------------------------------------------------------------------------
+NAudio (MIT) — https://github.com/naudio/NAudio
+NAudio.Vorbis (MIT, Copyright Andrew Ward) — https://github.com/naudio/Vorbis
+NVorbis (MIT, Copyright Andrew Ward) — https://github.com/NVorbis/NVorbis
+CommunityToolkit.Mvvm (MIT, Copyright .NET Foundation) — https://github.com/CommunityToolkit/dotnet
+Lucide Icons (ISC / Feather MIT) — https://lucide.dev
+Plus Jakarta Sans (SIL Open Font License 1.1) — src/Qound.App/Assets/Fonts/OFL.txt
