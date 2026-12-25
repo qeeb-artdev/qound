@@ -179,16 +179,140 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- Mic (frame 22) placeholder filled in next PR -->
+                    <!-- Mic (frame 22): Off, Standard, High quality (with 40 ms note), Strength slider, Record 5 s and listen -->
                     <StackPanel Visibility="{Binding IsMic, Converter={StaticResource VisibleWhenTrue}}">
-                        <TextBlock Style="{StaticResource Text.Body}" Foreground="{StaticResource Text.Muted}"
-                                   Text="Mic settings are added in the next step." />
+                        <Border Padding="16,14" CornerRadius="10" Background="{StaticResource Surface.Card}"
+                                BorderBrush="{StaticResource Border.Subtle}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Text.Label}" Text="Noise cancellation" />
+                                <StackPanel Margin="0,10,0,0">
+                                    <Button Style="{StaticResource Button.SettingsOption}" Tag="{Binding IsNoiseOff}"
+                                            Command="{Binding SelectNoiseOffCommand}">
+                                        <StackPanel>
+                                            <TextBlock FontSize="13" FontWeight="Bold" Text="Off" />
+                                            <TextBlock Style="{StaticResource Text.Small}" Margin="0,2,0,0"
+                                                       Text="Your mic audio is sent untouched." />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource Button.SettingsOption}" Margin="0,8,0,0"
+                                            Tag="{Binding IsNoiseStandard}" IsEnabled="{Binding IsStandardAvailable}"
+                                            Command="{Binding SelectNoiseStandardCommand}">
+                                        <StackPanel>
+                                            <TextBlock FontSize="13" FontWeight="Bold" Text="Standard" />
+                                            <TextBlock Style="{StaticResource Text.Small}" Margin="0,2,0,0"
+                                                       Text="Fast noise reduction (~10 ms delay)." />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource Button.SettingsOption}" Margin="0,8,0,0"
+                                            Tag="{Binding IsNoiseHighQuality}" IsEnabled="{Binding IsHighQualityAvailable}"
+                                            Command="{Binding SelectNoiseHighQualityCommand}">
+                                        <StackPanel>
+                                            <TextBlock FontSize="13" FontWeight="Bold" Text="High quality" />
+                                            <TextBlock Style="{StaticResource Text.Small}" Margin="0,2,0,0"
+                                                       Text="{Binding HighQualityDelayNote}" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+
+                                <!-- Strength slider -->
+                                <Grid Margin="0,16,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="96" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="48" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Style="{StaticResource Text.Body}"
+                                               Foreground="{StaticResource Text.Secondary}"
+                                               VerticalAlignment="Center" Text="Strength" />
+                                    <Slider Grid.Column="1" Style="{StaticResource Slider.Qound}"
+                                            Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                            IsEnabled="{Binding IsStrengthEnabled}"
+                                            Value="{Binding NoiseStrength, Mode=TwoWay}"
+                                            AutomationProperties.Name="Noise cancellation strength" />
+                                    <TextBlock Grid.Column="2" Style="{StaticResource Text.Small}"
+                                               HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <Run Text="{Binding NoiseStrength, Mode=OneWay}" /><Run Text="%" />
+                                    </TextBlock>
+                                </Grid>
+
+                                <!-- 5-second in-memory noise test -->
+                                <StackPanel Margin="0,16,0,0">
+                                    <Button Style="{StaticResource Button.Secondary}" HorizontalAlignment="Left"
+                                            IsEnabled="{Binding CanRunNoiseTest}"
+                                            Command="{Binding ToggleNoiseTestCommand}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <controls:Icon Data="{StaticResource Icon.Mic}" Width="14" Height="14"
+                                                           Margin="0,0,6,0" />
+                                            <TextBlock Text="{Binding NoiseTestButtonText}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <TextBlock Style="{StaticResource Text.Small}" Margin="0,6,0,0"
+                                               Text="{Binding NoiseTestHint}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
 
-                    <!-- Hotkeys (frame 23) placeholder filled in next PR -->
+                    <!-- Hotkeys (frame 23): master toggle and global keys (Stop all, Toggle hotkeys, Open Qound) -->
                     <StackPanel Visibility="{Binding IsHotkeys, Converter={StaticResource VisibleWhenTrue}}">
-                        <TextBlock Style="{StaticResource Text.Body}" Foreground="{StaticResource Text.Muted}"
-                                   Text="Global hotkey settings are added in the next step." />
+                        <Border Padding="16,14" CornerRadius="10" Background="{StaticResource Surface.Card}"
+                                BorderBrush="{StaticResource Border.Subtle}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Text.Label}" Text="Clip hotkeys" />
+                                <DockPanel Margin="0,12,0,0">
+                                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource Toggle.Qound}"
+                                              IsChecked="{Binding HotkeysOn, Mode=TwoWay}"
+                                              AutomationProperties.Name="Enable clip hotkeys" />
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Text.Body}" FontWeight="SemiBold" Text="Hotkeys" />
+                                        <TextBlock Style="{StaticResource Text.Small}" Text="Turn all clip hotkeys on or off. Global keys below always work." />
+                                    </StackPanel>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Margin="0,14,0,0" Padding="16,14" CornerRadius="10" Background="{StaticResource Surface.Card}"
+                                BorderBrush="{StaticResource Border.Subtle}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Text.Label}" Text="Global keys" />
+
+                                <DockPanel Margin="0,12,0,0">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}"
+                                            Command="{Binding EditStopAllKeyCommand}"
+                                            AutomationProperties.Name="Change Stop all sounds hotkey">
+                                        <Border Style="{StaticResource KeyChip}">
+                                            <TextBlock Text="{Binding StopAllKeyDisplay}" VerticalAlignment="Center" />
+                                        </Border>
+                                    </Button>
+                                    <TextBlock Style="{StaticResource Text.Body}" VerticalAlignment="Center"
+                                               Text="{Binding StopAllLabel}" />
+                                </DockPanel>
+
+                                <DockPanel Margin="0,12,0,0">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}"
+                                            Command="{Binding EditToggleHotkeysKeyCommand}"
+                                            AutomationProperties.Name="Change Turn hotkeys off and on hotkey">
+                                        <Border Style="{StaticResource KeyChip}">
+                                            <TextBlock Text="{Binding ToggleHotkeysKeyDisplay}" VerticalAlignment="Center" />
+                                        </Border>
+                                    </Button>
+                                    <TextBlock Style="{StaticResource Text.Body}" VerticalAlignment="Center"
+                                               Text="{Binding ToggleHotkeysLabel}" />
+                                </DockPanel>
+
+                                <DockPanel Margin="0,12,0,0">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}"
+                                            Command="{Binding EditOpenQoundKeyCommand}"
+                                            AutomationProperties.Name="Change Open Qound hotkey">
+                                        <Border Style="{StaticResource KeyChip}">
+                                            <TextBlock Text="{Binding OpenQoundKeyDisplay}" VerticalAlignment="Center" />
+                                        </Border>
+                                    </Button>
+                                    <TextBlock Style="{StaticResource Text.Body}" VerticalAlignment="Center"
+                                               Text="{Binding OpenQoundLabel}" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
 
                     <!-- Library (frame 24) -->
