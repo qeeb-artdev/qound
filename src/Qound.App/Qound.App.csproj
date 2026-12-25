@@ -24,6 +24,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Link="THIRD-PARTY-NOTICES.txt" Condition="Exists('..\..\THIRD-PARTY-NOTICES.txt')" />
+    <None Include="..\..\artifacts\native\*" CopyToOutputDirectory="PreserveNewest" Link="runtimes\win-x64\native\%(Filename)%(Extension)" Condition="Exists('..\..\artifacts\native')" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
 
