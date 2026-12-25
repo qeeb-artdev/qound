@@ -1,8 +1,8 @@
 # Qound V1 release checklist
 
-Last updated 25 Dec 2026, 8:42 PM (Malaysia time). Repo checked: PRs 1 to 30 merged.
+Last updated 25 Dec 2026, 8:48 PM (Malaysia time). Repo checked: PRs 1 to 31 merged.
 
-**70%**: 28 of 40 steps done, 2 in progress
+**73%**: 29 of 40 steps done, 1 in progress
 
 Legend: `[x]` done, `[ ]` not started, `[ ]` with *(in progress)* = in progress
 
@@ -29,7 +29,7 @@ Legend: `[x]` done, `[ ]` not started, `[ ]` with *(in progress)* = in progress
 - [x] Main protected: pull request and passing “Build and test” required
 - [x] Credits: CREDITS.md merged and embedded in Settings > About ([PR 30](https://github.com/qeeb-artdev/qound/pull/30))
 
-## 3. Build the core (11 of 12)
+## 3. Build the core (12 of 12)
 
 - [x] 1\. Play a clip once to speakers and CABLE Input ([PR 7](https://github.com/qeeb-artdev/qound/pull/7), tone heard on your PC)
 - [x] 2\. Settings file ([PR 8](https://github.com/qeeb-artdev/qound/pull/8))
@@ -42,7 +42,7 @@ Legend: `[x]` done, `[ ]` not started, `[ ]` with *(in progress)* = in progress
 - [x] 8\. Noise cancellation Standard (RNNoise) ([PR 25](https://github.com/qeeb-artdev/qound/pull/25))
 - [x] 9\. Noise cancellation High quality (DeepFilterNet) with CPU fallback ([PR 26](https://github.com/qeeb-artdev/qound/pull/26), [PR 27](https://github.com/qeeb-artdev/qound/pull/27))
 - [x] 10\. Tray, close-to-tray dialog, no overlay in full screen ([PR 28](https://github.com/qeeb-artdev/qound/pull/28), [PR 29](https://github.com/qeeb-artdev/qound/pull/29))
-- [ ] 11\. Settings pages and start with Windows: General, Audio, Library, About done ([PR 30](https://github.com/qeeb-artdev/qound/pull/30)); next Mic and Hotkeys sections *(in progress)*
+- [x] 11\. Settings pages and start with Windows ([PR 30](https://github.com/qeeb-artdev/qound/pull/30), [PR 31](https://github.com/qeeb-artdev/qound/pull/31))
 
 ## 4. Setup and install (0 of 3)
 

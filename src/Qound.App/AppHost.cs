@@ -38,6 +38,7 @@ internal sealed class AppHost : IDisposable
     private HotkeyService? hotkeyService;
     private VoicePipeline? voicePipeline;
     private NoiseModeSwitcher? noiseSwitcher;
+    private NoiseTest? noiseTest;
     private bool standardNoiseAvailable;
     private bool highQualityNoiseAvailable;
     private NoiseCancellation effectiveNoiseLevel = NoiseCancellation.Off;
@@ -191,7 +192,19 @@ internal sealed class AppHost : IDisposable
         settingsPresenter = new SettingsPresenter(Settings, Messages, Library.SoundsFolder);
         settingsPresenter.SetUnavailableNoiseLevels(noiseResolution.UnavailableLevels);
         settingsPresenter.SetMicAccessUnavailable(resolved.Mic is null || (resolved.VirtualMic is not null && !voicePipeline.IsRunning));
-        settingsPage = new SettingsViewModel(settingsPresenter, ui, () => dialogBridge?.ShowChangeDevices(), Version());
+
+        noiseTest = new NoiseTest(
+            voicePipeline,
+            factory => Player!.PlayGenerated(factory, "Noise test", speakerOnly: true),
+            CreateOfflineSuppressor);
+
+        settingsPage = new SettingsViewModel(
+            settingsPresenter,
+            noiseTest,
+            ui,
+            () => dialogBridge?.ShowChangeDevices(),
+            action => dialogBridge?.ShowSetGlobalHotkey(action),
+            Version());
         settingsPage.UpdateDevices(resolved);
 
         shell = new ShellViewModel(
@@ -245,7 +258,7 @@ internal sealed class AppHost : IDisposable
             });
         };
 
-        dialogBridge = new ShellDialogBridge(shell, Settings, Messages, presenter, hotkeyRegistry, hotkeyRegistrar, hotkeyService, deviceWatcher, Log);
+        dialogBridge = new ShellDialogBridge(shell, Settings, Messages, presenter, settingsPresenter, hotkeyRegistry, hotkeyRegistrar, hotkeyService, deviceWatcher, Log);
         hotkeyService.Start();
 
         trayIcon = new TrayIconHost(
@@ -322,6 +335,7 @@ internal sealed class AppHost : IDisposable
         }
 
         trayIcon?.Dispose();
+        noiseTest?.Dispose();
         settingsPresenter?.Dispose();
         mixerPresenter?.Dispose();
         voicePipeline?.Dispose();
@@ -446,7 +460,9 @@ internal sealed class AppHost : IDisposable
             {
                 voicePipeline.Stop();
                 activeMicId = null;
-                mixerPresenter?.SetMicAccessUnavailable(resolved.Mic is null);
+                var noMic = resolved.Mic is null;
+                mixerPresenter?.SetMicAccessUnavailable(noMic);
+                settingsPresenter?.SetMicAccessUnavailable(noMic);
                 return;
             }
 
@@ -455,6 +471,7 @@ internal sealed class AppHost : IDisposable
                 voicePipeline.Stop();
                 activeMicId = null;
                 mixerPresenter?.SetMicAccessUnavailable(true);
+                settingsPresenter?.SetMicAccessUnavailable(true);
                 if (!micErrorShown)
                 {
                     micErrorShown = true;
@@ -477,6 +494,7 @@ internal sealed class AppHost : IDisposable
                 activeMicId = resolved.Mic.Id;
                 micErrorShown = false;
                 mixerPresenter?.SetMicAccessUnavailable(false);
+                settingsPresenter?.SetMicAccessUnavailable(false);
             }
             catch (Exception ex)
             {
@@ -484,6 +502,7 @@ internal sealed class AppHost : IDisposable
                 voicePipeline.Stop();
                 activeMicId = null;
                 mixerPresenter?.SetMicAccessUnavailable(true);
+                settingsPresenter?.SetMicAccessUnavailable(true);
                 if (!micErrorShown)
                 {
                     micErrorShown = true;
@@ -696,6 +715,13 @@ internal sealed class AppHost : IDisposable
         }
     }
 
+    private static INoiseSuppressor? CreateOfflineSuppressor(NoiseCancellation level) => level switch
+    {
+        NoiseCancellation.Standard => RnnoiseSuppressor.TryCreate(AppContext.BaseDirectory).Suppressor,
+        NoiseCancellation.HighQuality => DeepFilterSuppressor.TryCreate(AppContext.BaseDirectory).Suppressor,
+        _ => null,
+    };
+
     private static string Version() =>
         Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
         ?? "unknown";
@@ -714,6 +740,7 @@ internal sealed class AppHost : IDisposable
         SettingsStore settings,
         MessageQueue messages,
         LibraryPresenter presenter,
+        SettingsPresenter settingsPresenter,
         HotkeyRegistry registry,
         IHotkeyRegistrar registrar,
         HotkeyService hotkeys,
@@ -738,6 +765,34 @@ internal sealed class AppHost : IDisposable
                 tile.Name,
                 model,
                 chord => presenter.SetHotkey(tile.Id, chord?.ToString()),
+                () =>
+                {
+                    shell.CloseDialog();
+                    hotkeys.EndCapture();
+                });
+            shell.ShowDialog(dialog);
+        }
+
+        public void ShowSetGlobalHotkey(HotkeyAction action)
+        {
+            var currentText = action switch
+            {
+                HotkeyAction.StopAll => settings.Current.StopAllKey,
+                HotkeyAction.ToggleHotkeys => settings.Current.ToggleHotkeysKey,
+                HotkeyAction.OpenQound => settings.Current.OpenQoundKey,
+                _ => "",
+            };
+            KeyChord? initial = KeyChord.TryParse(currentText, out var parsed) ? parsed : null;
+            hotkeys.BeginCapture();
+            var model = new HotkeyDialogModel(
+                HotkeyOwner.ForAction(action),
+                initial,
+                registry,
+                registrar);
+            var dialog = new HotkeyDialogViewModel(
+                HotkeyMessages.ActionLabel(action),
+                model,
+                chord => settingsPresenter.SetGlobalHotkey(action, chord?.ToString()),
                 () =>
                 {
                     shell.CloseDialog();
