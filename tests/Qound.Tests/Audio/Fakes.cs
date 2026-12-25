@@ -8,7 +8,11 @@ internal sealed class FakeRenderer : IAudioRenderer
 {
     public FakeRenderer(int sampleRate) => SampleRate = sampleRate;
 
+    public event EventHandler? Invalidated;
+
     public int SampleRate { get; }
+
+    public void TriggerInvalidated() => Invalidated?.Invoke(this, EventArgs.Empty);
 
     public ISampleProvider? Source { get; private set; }
 

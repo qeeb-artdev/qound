@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Qound.Core.Devices;
 using Qound.Core.Settings;
 
 namespace Qound.Core.Audio;
@@ -6,10 +7,12 @@ namespace Qound.Core.Audio;
 /// <summary>
 /// Plays clips once, to the Speaker (Personal) and the Virtual Mic (Others) at the same time. Both outputs stay open
 /// while the player runs, and each has its own mixer, so several clips can play together and a press is quick.
+/// Supports hot-swapping Speaker and Virtual Mic devices without restarting playing clips.
 /// </summary>
 public sealed class ClipPlayer : IDisposable
 {
-    private readonly IOutputFactory outputs;
+    private readonly IOutputFactory? outputs;
+    private readonly IRendererFactory? rendererFactory;
     private readonly IClipLoader loader;
     private readonly ConcurrentDictionary<ClipPlayback, byte> active = new();
     private OutputBus? speaker;
@@ -24,6 +27,18 @@ public sealed class ClipPlayer : IDisposable
         this.outputs = outputs;
         this.loader = loader;
     }
+
+    public ClipPlayer(IRendererFactory rendererFactory, IClipLoader loader)
+    {
+        this.rendererFactory = rendererFactory;
+        this.loader = loader;
+    }
+
+    /// <summary>Raised when the Speaker renderer is invalidated (unplugged, sleep/resume, format change).</summary>
+    public event EventHandler? SpeakerInvalidated;
+
+    /// <summary>Raised when the Virtual Mic renderer is invalidated.</summary>
+    public event EventHandler? VirtualMicInvalidated;
 
     /// <summary>Personal volume (what you hear), 0 to 1. Applies at once, even mid-clip.</summary>
     public float PersonalVolume
@@ -53,7 +68,10 @@ public sealed class ClipPlayer : IDisposable
         }
     }
 
-    /// <summary>True when CABLE Input was found at <see cref="Start"/>.</summary>
+    /// <summary>True when a Speaker output is currently open.</summary>
+    public bool HasSpeaker => speaker is not null;
+
+    /// <summary>True when a Virtual Mic output (e.g. CABLE Input) is currently open.</summary>
     public bool VirtualMicAvailable => virtualMic is not null;
 
     /// <summary>How many clips are playing right now.</summary>
@@ -67,6 +85,11 @@ public sealed class ClipPlayer : IDisposable
             return;
         }
 
+        if (outputs is null)
+        {
+            throw new InvalidOperationException("Use Start(speakerDevice, virtualMicDevice) with IRendererFactory.");
+        }
+
         var speakerBus = new OutputBus(outputs.OpenSpeaker());
         OutputBus? virtualMicBus = null;
         try
@@ -78,10 +101,12 @@ public sealed class ClipPlayer : IDisposable
             }
 
             speakerBus.Volume = personalVolume;
+            speakerBus.Invalidated += OnSpeakerInvalidated;
             speakerBus.Start();
             if (virtualMicBus is not null)
             {
                 virtualMicBus.Volume = othersVolume;
+                virtualMicBus.Invalidated += OnVirtualMicInvalidated;
                 virtualMicBus.Start();
             }
         }
@@ -95,6 +120,99 @@ public sealed class ClipPlayer : IDisposable
         speaker = speakerBus;
         virtualMic = virtualMicBus;
         started = true;
+    }
+
+    /// <summary>
+    /// Starts the player with explicit devices (either may be null, Q37: Qound opens even with no output device).
+    /// </summary>
+    public void Start(AudioDevice? speakerDevice, AudioDevice? virtualMicDevice)
+    {
+        lock (playGate)
+        {
+            if (started)
+            {
+                return;
+            }
+
+            started = true;
+        }
+
+        UseSpeaker(speakerDevice);
+        UseVirtualMic(virtualMicDevice);
+    }
+
+    /// <summary>Opens, swaps (mid-clip), or closes the Speaker output.</summary>
+    public void UseSpeaker(AudioDevice? device)
+    {
+        if (rendererFactory is null)
+        {
+            throw new InvalidOperationException("UseSpeaker requires IRendererFactory.");
+        }
+
+        lock (playGate)
+        {
+            if (device is null)
+            {
+                if (speaker is not null)
+                {
+                    speaker.Invalidated -= OnSpeakerInvalidated;
+                    speaker.Dispose();
+                    speaker = null;
+                }
+
+                return;
+            }
+
+            var renderer = rendererFactory.Open(device);
+            if (speaker is not null)
+            {
+                speaker.SwapRenderer(renderer);
+            }
+            else
+            {
+                var bus = new OutputBus(renderer) { Volume = personalVolume };
+                bus.Invalidated += OnSpeakerInvalidated;
+                bus.Start();
+                speaker = bus;
+            }
+        }
+    }
+
+    /// <summary>Opens, swaps (mid-clip), or closes the Virtual Mic output. Safe to call while clips are playing.</summary>
+    public void UseVirtualMic(AudioDevice? device)
+    {
+        if (rendererFactory is null)
+        {
+            throw new InvalidOperationException("UseVirtualMic requires IRendererFactory.");
+        }
+
+        lock (playGate)
+        {
+            if (device is null)
+            {
+                if (virtualMic is not null)
+                {
+                    virtualMic.Invalidated -= OnVirtualMicInvalidated;
+                    virtualMic.Dispose();
+                    virtualMic = null;
+                }
+
+                return;
+            }
+
+            var renderer = rendererFactory.Open(device);
+            if (virtualMic is not null)
+            {
+                virtualMic.SwapRenderer(renderer);
+            }
+            else
+            {
+                var bus = new OutputBus(renderer) { Volume = othersVolume };
+                bus.Invalidated += OnVirtualMicInvalidated;
+                bus.Start();
+                virtualMic = bus;
+            }
+        }
     }
 
     /// <summary>
@@ -119,14 +237,23 @@ public sealed class ClipPlayer : IDisposable
     /// </summary>
     public PlayOutcome Play(ClipRequest request)
     {
-        var speakerBus = speaker ?? throw new InvalidOperationException("Call Start before Play.");
-        var virtualBus = virtualMic;
-        var volume = Math.Clamp(request.Volume, 0f, ClipRequest.MaxVolume);
-        var buses = virtualBus is null ? new[] { speakerBus } : new[] { speakerBus, virtualBus };
+        if (!started)
+        {
+            throw new InvalidOperationException("Call Start before Play.");
+        }
 
         // One press at a time, so two quick presses can't both restart the clip.
         lock (playGate)
         {
+            var speakerBus = speaker;
+            if (speakerBus is null)
+            {
+                return new PlayOutcome(null, PlayError.NoSpeaker, AudioMessages.NoSpeaker, virtualMic is null);
+            }
+
+            var virtualBus = virtualMic;
+            var volume = Math.Clamp(request.Volume, 0f, ClipRequest.MaxVolume);
+            var buses = virtualBus is null ? new[] { speakerBus } : new[] { speakerBus, virtualBus };
             var playing = PlayingCopiesOf(request.ClipId);
             if (playing.Count > 0 && PlayingClipRule == PlayingClipRule.Stop)
             {
@@ -247,6 +374,10 @@ public sealed class ClipPlayer : IDisposable
             playback.Stop();
         }
     }
+
+    private void OnSpeakerInvalidated(object? sender, EventArgs e) => SpeakerInvalidated?.Invoke(this, EventArgs.Empty);
+
+    private void OnVirtualMicInvalidated(object? sender, EventArgs e) => VirtualMicInvalidated?.Invoke(this, EventArgs.Empty);
 
     private static void DisposeAll(List<IClipStream> streams)
     {

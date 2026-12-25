@@ -8,6 +8,9 @@ namespace Qound.Core.Audio;
 /// </summary>
 public interface IAudioRenderer : IDisposable
 {
+    /// <summary>Raised when the underlying output stream is invalidated (device unplugged, format changed, sleep/resume).</summary>
+    event EventHandler? Invalidated;
+
     /// <summary>The sample rate the device runs at. Everything sent to it must use this rate.</summary>
     int SampleRate { get; }
 

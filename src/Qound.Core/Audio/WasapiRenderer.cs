@@ -10,6 +10,7 @@ public sealed class WasapiRenderer : IAudioRenderer
 {
     private readonly MMDevice device;
     private WasapiPlayer? player;
+    private volatile bool disposed;
 
     public WasapiRenderer(MMDevice device)
     {
@@ -17,6 +18,8 @@ public sealed class WasapiRenderer : IAudioRenderer
         using var client = device.CreateAudioClient();
         SampleRate = client.MixFormat.SampleRate;
     }
+
+    public event EventHandler? Invalidated;
 
     /// <summary>The device's own name, for example "CABLE Input (VB-Audio Virtual Cable)".</summary>
     public string DeviceName => device.FriendlyName;
@@ -32,14 +35,31 @@ public sealed class WasapiRenderer : IAudioRenderer
             .WithEventSync()
             .WithLatency(50)
             .Build();
+        player.PlaybackStopped += OnPlaybackStopped;
         player.Init(source.ToWaveProvider());
         player.Play();
     }
 
     public void Dispose()
     {
-        player?.Dispose();
-        player = null;
+        disposed = true;
+        if (player is not null)
+        {
+            player.PlaybackStopped -= OnPlaybackStopped;
+            player.Dispose();
+            player = null;
+        }
+
         device.Dispose();
+    }
+
+    private void OnPlaybackStopped(object? sender, StoppedEventArgs e)
+    {
+        // A mixer with ReadFully = true never ends naturally, so any stop while not disposed indicates invalidation
+        // (AUDCLNT_E_DEVICE_INVALIDATED on format change, sleep/resume, Bluetooth switch, or disconnect).
+        if (!disposed)
+        {
+            Invalidated?.Invoke(this, EventArgs.Empty);
+        }
     }
 }
