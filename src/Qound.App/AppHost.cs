@@ -16,6 +16,7 @@ using Qound.Core.Logging;
 using Qound.Core.Presentation;
 using Qound.Core.Settings;
 using Qound.Core.Storage;
+using Qound.Core.Voice;
 
 namespace Qound.App;
 
@@ -31,12 +32,16 @@ internal sealed class AppHost : IDisposable
     private DeviceWatcher? deviceWatcher;
     private Win32HotkeyRegistrar? hotkeyRegistrar;
     private HotkeyService? hotkeyService;
+    private VoicePipeline? voicePipeline;
+    private ICaptureFactory? captureFactory;
     private MixerPresenter? mixerPresenter;
     private MainWindow? mainWindow;
     private ShellViewModel? shell;
     private UiDispatcher? ui;
     private string? activeSpeakerId;
     private string? activeVirtualMicId;
+    private string? activeMicId;
+    private bool micErrorShown;
     private volatile bool disposed;
 
     public AppHost()
@@ -71,7 +76,14 @@ internal sealed class AppHost : IDisposable
 
         Log.Info($"Qound {Version()} started. Settings {settingsState}. Outputs {deviceWatcher.Snapshot.Outputs.Count}, Inputs {deviceWatcher.Snapshot.Inputs.Count}. Virtual mic: {(resolved.VirtualMic?.Name ?? "none")}.");
 
+        captureFactory = new WasapiCaptureFactory();
+        voicePipeline = new VoicePipeline();
+        voicePipeline.Source.Enabled = Settings.Current.MicVoiceOn;
+        voicePipeline.Source.Volume = Settings.Current.MicVoiceVolume / 100f;
+
         Player = StartPlayer(resolved);
+        Player.SetVirtualMicDirectInput(voicePipeline.Source);
+        ApplyMicCapture(resolved, forceReopen: true);
         Library.Removing += (_, e) => Player?.StopClip(e.Clip.Id);
         var presenter = new LibraryPresenter(
             Library,
@@ -104,26 +116,40 @@ internal sealed class AppHost : IDisposable
             Player is { } chimePlayer ? () => chimePlayer.PlayGenerated(() => new TestChime(), "Test") : null,
             Player is { } spPeak ? spPeak.TakeSpeakerPeak : null,
             Player is { } vmPeak ? vmPeak.TakeVirtualMicPeak : null,
-            null);
+            voicePipeline is { } vp ? vp.TakeMicPeak : null);
+        mixerPresenter.SetMicAccessUnavailable(resolved.Mic is null || (resolved.VirtualMic is not null && !voicePipeline.IsRunning));
         var mixerPage = new MixerViewModel(mixerPresenter, ui, () => dialogBridge?.ShowChangeDevices());
 
         shell = new ShellViewModel(
             Messages,
             ui,
-            StatusCardText.For(resolved.StatusState, Settings.Current.NoiseCancellation, resolved.VirtualMicOutputName),
+            BuildStatusCard(resolved),
             libraryPage,
             mixerPage,
             Settings.Current.HotkeysOn);
 
-        Settings.Changed += (_, e) => ui.Post(() =>
+        Settings.Changed += (_, e) =>
         {
-            shell.AreHotkeysOff = !e.NewSettings.HotkeysOn;
-            UpdateStatusCard(deviceWatcher.Current);
-        });
+            if (voicePipeline is not null)
+            {
+                voicePipeline.Source.Enabled = e.NewSettings.MicVoiceOn;
+                voicePipeline.Source.Volume = e.NewSettings.MicVoiceVolume / 100f;
+            }
+
+            ui.Post(() =>
+            {
+                shell.AreHotkeysOff = !e.NewSettings.HotkeysOn;
+                UpdateStatusCard(deviceWatcher.Current);
+            });
+        };
         deviceWatcher.Changed += (_, next) =>
         {
-            _ = Task.Run(() => ApplyDevices(next, forceSpeaker: false, forceVirtualMic: false));
-            ui.Post(() => UpdateStatusCard(next));
+            _ = Task.Run(() =>
+            {
+                ApplyDevices(next, forceSpeaker: false, forceVirtualMic: false);
+                ApplyMicCapture(next, forceReopen: false);
+                ui.Post(() => UpdateStatusCard(next));
+            });
         };
 
         dialogBridge = new ShellDialogBridge(shell, Settings, Messages, presenter, hotkeyRegistry, hotkeyRegistrar, hotkeyService, deviceWatcher, Log);
@@ -150,6 +176,7 @@ internal sealed class AppHost : IDisposable
         }
 
         mixerPresenter?.Dispose();
+        voicePipeline?.Dispose();
         hotkeyService?.Dispose();
         hotkeyRegistrar?.Dispose();
         deviceWatcher?.Dispose();
@@ -159,6 +186,13 @@ internal sealed class AppHost : IDisposable
         Messages.Dispose();
     }
 
+    private StatusCardText BuildStatusCard(ResolvedDevices resolved) =>
+        StatusCardText.For(
+            resolved.StatusState,
+            Settings.Current.NoiseCancellation,
+            resolved.VirtualMicOutputName,
+            isLive: resolved.VirtualMic is not null && voicePipeline is { IsRunning: true } && Settings.Current.MicVoiceOn);
+
     private void UpdateStatusCard(ResolvedDevices resolved)
     {
         if (shell is null)
@@ -166,10 +200,89 @@ internal sealed class AppHost : IDisposable
             return;
         }
 
-        shell.StatusCard.Text = StatusCardText.For(
-            resolved.StatusState,
-            Settings.Current.NoiseCancellation,
-            resolved.VirtualMicOutputName);
+        shell.StatusCard.Text = BuildStatusCard(resolved);
+    }
+
+    private void ApplyMicCapture(ResolvedDevices resolved, bool forceReopen)
+    {
+        if (disposed || voicePipeline is null || captureFactory is null)
+        {
+            return;
+        }
+
+        lock (deviceApplyGate)
+        {
+            // No virtual mic: voice pipeline does not run (nowhere to send it).
+            if (resolved.VirtualMic is null)
+            {
+                voicePipeline.Stop();
+                activeMicId = null;
+                mixerPresenter?.SetMicAccessUnavailable(resolved.Mic is null);
+                return;
+            }
+
+            if (resolved.Mic is null)
+            {
+                voicePipeline.Stop();
+                activeMicId = null;
+                mixerPresenter?.SetMicAccessUnavailable(true);
+                if (!micErrorShown)
+                {
+                    micErrorShown = true;
+                    Messages.ShowError(VoiceMessages.MicAccessDenied);
+                }
+
+                return;
+            }
+
+            if (!forceReopen && resolved.Mic.Id == activeMicId && voicePipeline.IsRunning)
+            {
+                return;
+            }
+
+            try
+            {
+                var capture = captureFactory.Open(resolved.Mic);
+                capture.Invalidated += (_, _) => QueueMicReopen();
+                voicePipeline.Start(capture);
+                activeMicId = resolved.Mic.Id;
+                micErrorShown = false;
+                mixerPresenter?.SetMicAccessUnavailable(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Could not open mic '{resolved.Mic.Name}'.", ex);
+                voicePipeline.Stop();
+                activeMicId = null;
+                mixerPresenter?.SetMicAccessUnavailable(true);
+                if (!micErrorShown)
+                {
+                    micErrorShown = true;
+                    Messages.ShowError(VoiceMessages.MicAccessDenied);
+                }
+            }
+        }
+    }
+
+    private void QueueMicReopen()
+    {
+        if (disposed || deviceWatcher is null)
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(300).ConfigureAwait(false);
+            if (disposed)
+            {
+                return;
+            }
+
+            var resolved = deviceWatcher.RefreshNow();
+            ApplyMicCapture(resolved, forceReopen: true);
+            ui?.Post(() => UpdateStatusCard(resolved));
+        });
     }
 
     private void ShowMainWindow()

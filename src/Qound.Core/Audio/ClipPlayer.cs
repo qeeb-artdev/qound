@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using NAudio.Wave;
 using Qound.Core.Devices;
 using Qound.Core.Settings;
 
@@ -17,6 +18,7 @@ public sealed class ClipPlayer : IDisposable
     private readonly ConcurrentDictionary<ClipPlayback, byte> active = new();
     private OutputBus? speaker;
     private OutputBus? virtualMic;
+    private ISampleProvider? virtualMicDirectInput;
     private float personalVolume = 1f;
     private float othersVolume = 1f;
     private readonly object playGate = new();
@@ -106,6 +108,7 @@ public sealed class ClipPlayer : IDisposable
             if (virtualMicBus is not null)
             {
                 virtualMicBus.Volume = othersVolume;
+                virtualMicBus.SetDirectInput(virtualMicDirectInput);
                 virtualMicBus.Invalidated += OnVirtualMicInvalidated;
                 virtualMicBus.Start();
             }
@@ -208,10 +211,24 @@ public sealed class ClipPlayer : IDisposable
             else
             {
                 var bus = new OutputBus(renderer) { Volume = othersVolume };
+                bus.SetDirectInput(virtualMicDirectInput);
                 bus.Invalidated += OnVirtualMicInvalidated;
                 bus.Start();
                 virtualMic = bus;
             }
+        }
+    }
+
+    /// <summary>
+    /// Attaches a direct input (Mic Voice) to the Virtual Mic bus only — never the Speaker — bypassing Others clip
+    /// volume (Q4). Preserved if the Virtual Mic is added or swapped later.
+    /// </summary>
+    public void SetVirtualMicDirectInput(ISampleProvider? input)
+    {
+        lock (playGate)
+        {
+            virtualMicDirectInput = input;
+            virtualMic?.SetDirectInput(input);
         }
     }
 

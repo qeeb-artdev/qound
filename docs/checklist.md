@@ -1,8 +1,8 @@
 # Qound V1 release checklist
 
-Last updated 25 Dec 2026, 7:55 PM (Malaysia time). Repo checked: PRs 1 to 22 merged.
+Last updated 25 Dec 2026, 8:02 PM (Malaysia time). Repo checked: PRs 1 to 23 merged.
 
-**58%**: 23 of 40 steps done, 3 in progress
+**60%**: 24 of 40 steps done, 2 in progress
 
 Legend: `[x]` done, `[ ]` not started, `[ ]` with *(in progress)* = in progress
 
@@ -29,7 +29,7 @@ Legend: `[x]` done, `[ ]` not started, `[ ]` with *(in progress)* = in progress
 - [x] Main protected: pull request and passing “Build and test” required
 - [ ] Credits: CREDITS.md merged; About page in the app still to build *(in progress)*
 
-## 3. Build the core (7 of 12)
+## 3. Build the core (8 of 12)
 
 - [x] 1\. Play a clip once to speakers and CABLE Input ([PR 7](https://github.com/qeeb-artdev/qound/pull/7), tone heard on your PC)
 - [x] 2\. Settings file ([PR 8](https://github.com/qeeb-artdev/qound/pull/8))
@@ -38,7 +38,7 @@ Legend: `[x]` done, `[ ]` not started, `[ ]` with *(in progress)* = in progress
 - [x] 4\. Library screen: shell, Library page, right-click menu, rename, volume, remove, reorder, playing state, now-playing bar ([PR 11](https://github.com/qeeb-artdev/qound/pull/11), [PR 14](https://github.com/qeeb-artdev/qound/pull/14), [PR 16](https://github.com/qeeb-artdev/qound/pull/16))
 - [x] 5\. Global hotkeys with the “key already used” error ([PR 17](https://github.com/qeeb-artdev/qound/pull/17), [PR 19](https://github.com/qeeb-artdev/qound/pull/19))
 - [x] 6\. Devices: Change devices dialog ([PR 20](https://github.com/qeeb-artdev/qound/pull/20), [PR 21](https://github.com/qeeb-artdev/qound/pull/21))
-- [ ] 7\. Mixer: Personal, Others, Mic Voice, Volume, striped meters, Test: Mixer page, sliders, debounce, striped meters, Test chime done ([PR 22](https://github.com/qeeb-artdev/qound/pull/22)); next Mic Voice capture, drift buffer, bus split *(in progress)*
+- [x] 7\. Mixer: Personal, Others, Mic Voice, Volume, striped meters, Test ([PR 22](https://github.com/qeeb-artdev/qound/pull/22), [PR 23](https://github.com/qeeb-artdev/qound/pull/23))
 - [ ] 8\. Noise cancellation Standard (RNNoise)
 - [ ] 9\. Noise cancellation High quality (DeepFilterNet) with CPU fallback
 - [ ] 10\. Tray, close-to-tray dialog, no overlay in full screen

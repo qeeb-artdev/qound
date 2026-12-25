@@ -13,6 +13,7 @@ public sealed class OutputBus : IDisposable
 {
     private readonly MixingSampleProvider mixer;
     private readonly VolumeSampleProvider master;
+    private readonly DirectSumProvider sum;
     private readonly PeakTap peak;
     private readonly ConcurrentDictionary<ClipSource, byte> activeClipSources = new();
     private readonly object swapGate = new();
@@ -39,7 +40,8 @@ public sealed class OutputBus : IDisposable
             }
         };
         master = new VolumeSampleProvider(mixer);
-        peak = new PeakTap(master);
+        sum = new DirectSumProvider(master);
+        peak = new PeakTap(sum);
 
         // One resampler per bus, only when the device does not run at the engine rate (for example 44.1 kHz).
         toDevice = BuildToDevice(DeviceRate);
@@ -114,6 +116,12 @@ public sealed class OutputBus : IDisposable
     /// </summary>
     public float TakePeakLevel() => peak.Take();
 
+    /// <summary>
+    /// Attaches (or clears) a direct input (such as Mic Voice) summed AFTER the clip <see cref="Volume"/> slider, so
+    /// Personal/Others scale clips only (Q4).
+    /// </summary>
+    public void SetDirectInput(ISampleProvider? input) => sum.SetDirectInput(input);
+
     /// <summary>Adds a clip to the mix. It leaves the mix by itself when it returns no more samples.</summary>
     public void Add(ISampleProvider input)
     {
@@ -155,4 +163,39 @@ public sealed class OutputBus : IDisposable
         deviceRate == AudioFormat.EngineRate ? peak : new WdlResamplingSampleProvider(peak, deviceRate);
 
     private void OnRendererInvalidated(object? sender, EventArgs e) => Invalidated?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Sums the clip mix with an optional direct input (Mic Voice) using a reusable scratch buffer (zero alloc).</summary>
+    private sealed class DirectSumProvider(ISampleProvider clips) : ISampleProvider
+    {
+        private ISampleProvider? direct;
+        private float[] scratch = new float[4096];
+
+        public WaveFormat WaveFormat => clips.WaveFormat;
+
+        public void SetDirectInput(ISampleProvider? input) => Volatile.Write(ref direct, input);
+
+        public int Read(Span<float> buffer)
+        {
+            var read = clips.Read(buffer);
+            var extra = Volatile.Read(ref direct);
+            if (extra is null || read <= 0)
+            {
+                return read;
+            }
+
+            if (scratch.Length < read)
+            {
+                scratch = new float[read];
+            }
+
+            var extraSpan = scratch.AsSpan(0, read);
+            var got = extra.Read(extraSpan);
+            for (var i = 0; i < got; i++)
+            {
+                buffer[i] += extraSpan[i];
+            }
+
+            return read;
+        }
+    }
 }
