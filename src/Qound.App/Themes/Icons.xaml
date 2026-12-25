@@ -58,4 +58,7 @@
 
     <!-- keyboard: Set hotkey and Hotkeys off indicator -->
     <Geometry x:Key="Icon.Keyboard">M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2H4a2 2 0 0 1 -2 -2V6a2 2 0 0 1 2 -2z M6 8h0.01 M10 8h0.01 M14 8h0.01 M18 8h0.01 M8 12h0.01 M12 12h0.01 M16 12h0.01 M7 16h10</Geometry>
+
+    <!-- chevron-down: dropdowns -->
+    <Geometry x:Key="Icon.ChevronDown">M6 9l6 6 6 -6</Geometry>
 </ResourceDictionary>

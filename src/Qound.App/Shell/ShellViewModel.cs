@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Qound.App.Dialogs;
 using Qound.App.Services;
 using Qound.Core.Presentation;
@@ -20,12 +22,22 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     private bool areHotkeysOff;
 
-    public ShellViewModel(MessageQueue messages, UiDispatcher ui, StatusCardText statusCard, object libraryPage, bool hotkeysOn = true)
+    public ShellViewModel(
+        MessageQueue messages,
+        UiDispatcher ui,
+        StatusCardText statusCard,
+        object libraryPage,
+        bool hotkeysOn = true,
+        Action? openDevicesDialog = null)
     {
+        var mixerPage = openDevicesDialog is not null
+            ? new PlaceholderPageViewModel("Mixer", "Change devices", openDevicesDialog)
+            : new PlaceholderPageViewModel("Mixer");
+
         NavItems =
         [
             new NavItemViewModel("Library", Icon("Icon.Library"), libraryPage),
-            new NavItemViewModel("Mixer", Icon("Icon.Mixer")),
+            new NavItemViewModel("Mixer", Icon("Icon.Mixer"), mixerPage),
             new NavItemViewModel("Settings", Icon("Icon.Settings")),
         ];
         selectedNavItem = NavItems[0];
@@ -61,12 +73,16 @@ public sealed class NavItemViewModel(string title, Geometry icon, object? page =
     public object Page { get; } = page ?? new PlaceholderPageViewModel(title);
 }
 
-/// <summary>A page that isn't built yet: its title and one line saying so.</summary>
-public sealed class PlaceholderPageViewModel(string title)
+/// <summary>A page that isn't built yet: its title, one line saying so, and an optional action button.</summary>
+public sealed class PlaceholderPageViewModel(string title, string? actionLabel = null, Action? action = null)
 {
     public string Title { get; } = title;
 
     public string Note => "This page isn't built yet.";
+
+    public string? ActionLabel { get; } = actionLabel;
+
+    public ICommand? ActionCommand { get; } = action is not null ? new RelayCommand(action) : null;
 }
 
 /// <summary>The sidebar status card, from <see cref="StatusCardText"/> in Core.</summary>

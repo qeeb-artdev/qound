@@ -1,12 +1,14 @@
 using System.IO;
 using System.Reflection;
 using System.Windows;
+using Qound.App.Dialogs;
 using Qound.App.Hotkeys;
 using Qound.App.Library;
 using Qound.App.Services;
 using Qound.App.Shell;
 using Qound.Core.Audio;
-using Qound.Core.Audio.Devices;
+using Qound.Core.Audio.Wasapi;
+using Qound.Core.Devices;
 using Qound.Core.Hotkeys;
 using Qound.Core.Library;
 using Qound.Core.Logging;
@@ -17,16 +19,23 @@ using Qound.Core.Storage;
 namespace Qound.App;
 
 /// <summary>
-/// The composition root: creates Qound's parts by hand (no DI container), loads settings and the library, starts the
-/// clip player and opens the main window. If no speaker can be opened, Qound still opens and says so on a click.
+/// The composition root: creates Qound's parts by hand (no DI container), loads settings and the library, watches
+/// Windows audio devices, starts the clip player and hotkeys, and opens the main window.
 /// </summary>
 internal sealed class AppHost : IDisposable
 {
     private readonly TimeProvider time = TimeProvider.System;
-    private readonly IAudioDeviceList devices = new WasapiDeviceList();
+    private readonly object deviceApplyGate = new();
+    private MMDeviceCatalog? deviceCatalog;
+    private DeviceWatcher? deviceWatcher;
     private Win32HotkeyRegistrar? hotkeyRegistrar;
     private HotkeyService? hotkeyService;
     private MainWindow? mainWindow;
+    private ShellViewModel? shell;
+    private UiDispatcher? ui;
+    private string? activeSpeakerId;
+    private string? activeVirtualMicId;
+    private volatile bool disposed;
 
     public AppHost()
     {
@@ -38,7 +47,7 @@ internal sealed class AppHost : IDisposable
 
     public ClipLibrary Library { get; }
 
-    /// <summary>The clip player, or null when no speaker could be opened.</summary>
+    /// <summary>The clip player.</summary>
     public ClipPlayer? Player { get; private set; }
 
     public FileLog Log { get; }
@@ -51,11 +60,16 @@ internal sealed class AppHost : IDisposable
     {
         Log.DeleteOldFiles();
         var settingsState = LoadSettings();
-        var cableInputFound = FindCableInput(out var playbackDeviceCount);
-        Log.Info($"Qound {Version()} started. Settings {settingsState}. Playback devices {playbackDeviceCount}. CABLE Input {(cableInputFound ? "found" : "not found")}.");
 
-        var ui = new UiDispatcher(Application.Current.Dispatcher);
-        Player = StartPlayer();
+        ui = new UiDispatcher(Application.Current.Dispatcher);
+        deviceCatalog = new MMDeviceCatalog();
+        deviceWatcher = new DeviceWatcher(deviceCatalog, Settings, time, Messages);
+        deviceWatcher.Start();
+        var resolved = deviceWatcher.Current;
+
+        Log.Info($"Qound {Version()} started. Settings {settingsState}. Outputs {deviceWatcher.Snapshot.Outputs.Count}, Inputs {deviceWatcher.Snapshot.Inputs.Count}. Virtual mic: {(resolved.VirtualMic?.Name ?? "none")}.");
+
+        Player = StartPlayer(resolved);
         Library.Removing += (_, e) => Player?.StopClip(e.Clip.Id);
         var presenter = new LibraryPresenter(
             Library,
@@ -81,16 +95,26 @@ internal sealed class AppHost : IDisposable
             tile => dialogBridge?.ShowSetHotkey(tile),
             ex => Log.Error("Library action failed.", ex));
 
-        var statusState = cableInputFound ? StatusCardState.Ready : StatusCardState.NoVirtualMic;
-        var shell = new ShellViewModel(
+        shell = new ShellViewModel(
             Messages,
             ui,
-            StatusCardText.For(statusState, Settings.Current.NoiseCancellation),
+            StatusCardText.For(resolved.StatusState, Settings.Current.NoiseCancellation, resolved.VirtualMicOutputName),
             libraryPage,
-            Settings.Current.HotkeysOn);
-        Settings.Changed += (_, e) => ui.Post(() => shell.AreHotkeysOff = !e.NewSettings.HotkeysOn);
-        dialogBridge = new ShellDialogBridge(shell, presenter, hotkeyRegistry, hotkeyRegistrar, hotkeyService);
+            Settings.Current.HotkeysOn,
+            () => dialogBridge?.ShowChangeDevices());
 
+        Settings.Changed += (_, e) => ui.Post(() =>
+        {
+            shell.AreHotkeysOff = !e.NewSettings.HotkeysOn;
+            UpdateStatusCard(deviceWatcher.Current);
+        });
+        deviceWatcher.Changed += (_, next) =>
+        {
+            _ = Task.Run(() => ApplyDevices(next, forceSpeaker: false, forceVirtualMic: false));
+            ui.Post(() => UpdateStatusCard(next));
+        };
+
+        dialogBridge = new ShellDialogBridge(shell, Settings, Messages, presenter, hotkeyRegistry, hotkeyRegistrar, hotkeyService, deviceWatcher, Log);
         hotkeyService.Start();
 
         var bounds = WindowPlacement.Fit(Settings.Current.WindowBounds, ScreenWorkAreas.Get());
@@ -102,11 +126,27 @@ internal sealed class AppHost : IDisposable
 
     public void Dispose()
     {
+        disposed = true;
         Log.Info("Qound closed.");
         hotkeyService?.Dispose();
         hotkeyRegistrar?.Dispose();
+        deviceWatcher?.Dispose();
+        deviceCatalog?.Dispose();
         Player?.Dispose();
         Messages.Dispose();
+    }
+
+    private void UpdateStatusCard(ResolvedDevices resolved)
+    {
+        if (shell is null)
+        {
+            return;
+        }
+
+        shell.StatusCard.Text = StatusCardText.For(
+            resolved.StatusState,
+            Settings.Current.NoiseCancellation,
+            resolved.VirtualMicOutputName);
     }
 
     private void ShowMainWindow()
@@ -139,7 +179,6 @@ internal sealed class AppHost : IDisposable
             var result = Settings.Load();
             if (result.Message is { } message)
             {
-                // An error, so it stays until closed: the user's settings were lost.
                 Messages.ShowError(message);
                 return "reset";
             }
@@ -153,26 +192,107 @@ internal sealed class AppHost : IDisposable
         }
     }
 
-    /// <summary>Opens the Speaker and CABLE Input and keeps them open. Null, with the error logged, if that fails.</summary>
-    private ClipPlayer? StartPlayer()
+    private ClipPlayer StartPlayer(ResolvedDevices initial)
     {
-        var player = new ClipPlayer(new WasapiOutputFactory(), new NAudioClipLoader())
+        var player = new ClipPlayer(new WasapiRendererFactory(), new NAudioClipLoader())
         {
             PlayingClipRule = Settings.Current.PlayingClipRule,
+            PersonalVolume = Settings.Current.PersonalVolume / 100f,
+            OthersVolume = Settings.Current.OthersVolume / 100f,
         };
-        try
+        player.Start(null, null);
+        Player = player;
+        ApplyDevices(initial, forceSpeaker: true, forceVirtualMic: true);
+
+        player.SpeakerInvalidated += (_, _) => QueueReopen(speaker: true, virtualMic: false);
+        player.VirtualMicInvalidated += (_, _) => QueueReopen(speaker: false, virtualMic: true);
+        Settings.Changed += (_, e) =>
         {
-            player.Start();
-        }
-        catch (Exception ex)
+            player.PlayingClipRule = e.NewSettings.PlayingClipRule;
+            player.PersonalVolume = e.NewSettings.PersonalVolume / 100f;
+            player.OthersVolume = e.NewSettings.OthersVolume / 100f;
+        };
+
+        return player;
+    }
+
+    private void QueueReopen(bool speaker, bool virtualMic)
+    {
+        if (disposed || deviceWatcher is null)
         {
-            Log.Error("No speaker could be opened; clips won't play.", ex);
-            player.Dispose();
-            return null;
+            return;
         }
 
-        Settings.Changed += (_, e) => player.PlayingClipRule = e.NewSettings.PlayingClipRule;
-        return player;
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(300).ConfigureAwait(false);
+            if (disposed)
+            {
+                return;
+            }
+
+            var resolved = deviceWatcher.RefreshNow();
+            ApplyDevices(resolved, forceSpeaker: speaker, forceVirtualMic: virtualMic);
+            ui?.Post(() => UpdateStatusCard(resolved));
+        });
+    }
+
+    private void ApplyDevices(ResolvedDevices resolved, bool forceSpeaker, bool forceVirtualMic)
+    {
+        var player = Player;
+        if (disposed || player is null)
+        {
+            return;
+        }
+
+        lock (deviceApplyGate)
+        {
+            var targetSpeakerId = resolved.Speaker?.Id;
+            if (forceSpeaker || targetSpeakerId != activeSpeakerId)
+            {
+                try
+                {
+                    player.UseSpeaker(resolved.Speaker);
+                    activeSpeakerId = targetSpeakerId;
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"Could not open speaker '{resolved.Speaker?.Name ?? "none"}'.", ex);
+                    activeSpeakerId = null;
+                    try
+                    {
+                        player.UseSpeaker(null);
+                    }
+                    catch
+                    {
+                        // Best-effort cleanup.
+                    }
+                }
+            }
+
+            var targetVirtualId = resolved.VirtualMic?.Id;
+            if (forceVirtualMic || targetVirtualId != activeVirtualMicId)
+            {
+                try
+                {
+                    player.UseVirtualMic(resolved.VirtualMic);
+                    activeVirtualMicId = targetVirtualId;
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"Could not open virtual mic '{resolved.VirtualMic?.Name ?? "none"}'.", ex);
+                    activeVirtualMicId = null;
+                    try
+                    {
+                        player.UseVirtualMic(null);
+                    }
+                    catch
+                    {
+                        // Best-effort cleanup.
+                    }
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -197,22 +317,6 @@ internal sealed class AppHost : IDisposable
             CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted,
             TaskScheduler.Default);
-    }
-
-    private bool FindCableInput(out int playbackDeviceCount)
-    {
-        try
-        {
-            var list = devices.PlaybackDevices();
-            playbackDeviceCount = list.Count;
-            return VirtualCable.FindCableInput(list) is not null;
-        }
-        catch (Exception ex)
-        {
-            Log.Error("The playback device list could not be read.", ex);
-            playbackDeviceCount = 0;
-            return false;
-        }
     }
 
     private void SaveWindowBounds(object? sender, WindowBounds bounds)
@@ -242,10 +346,14 @@ internal sealed class AppHost : IDisposable
 
     private sealed class ShellDialogBridge(
         ShellViewModel shell,
+        SettingsStore settings,
+        MessageQueue messages,
         LibraryPresenter presenter,
         HotkeyRegistry registry,
         IHotkeyRegistrar registrar,
-        HotkeyService hotkeys)
+        HotkeyService hotkeys,
+        DeviceWatcher watcher,
+        FileLog log)
     {
         public void ShowConfirm(string title, string message, string confirmLabel, Action onConfirm) =>
             shell.ShowConfirm(title, message, confirmLabel, onConfirm);
@@ -270,6 +378,33 @@ internal sealed class AppHost : IDisposable
                     shell.CloseDialog();
                     hotkeys.EndCapture();
                 });
+            shell.ShowDialog(dialog);
+        }
+
+        public void ShowChangeDevices()
+        {
+            var snapshot = watcher.RefreshNow();
+            var dialog = new DevicesDialogViewModel(
+                watcher.Snapshot,
+                settings.Current,
+                (speakerId, micId, virtualMicId) =>
+                {
+                    try
+                    {
+                        settings.Update(s => s with
+                        {
+                            SpeakerDeviceId = speakerId,
+                            MicDeviceId = micId,
+                            VirtualMicDeviceId = virtualMicId,
+                        });
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        messages.ShowError(StorageMessages.NotSaved);
+                        log.Error("Could not save device selection.", ex);
+                    }
+                },
+                shell.CloseDialog);
             shell.ShowDialog(dialog);
         }
     }
