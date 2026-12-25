@@ -17,6 +17,7 @@ public partial class App : Application
         UsePlusJakartaSansEverywhere();
 
         host = new AppHost();
+        SessionEnding += (_, _) => host?.Quit();
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             host.Log.Error("Unexpected error.", args.ExceptionObject as Exception);
