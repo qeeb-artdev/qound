@@ -3,17 +3,31 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Qound.App.Shell;
+using Qound.Core.Lifecycle;
 
 namespace Qound.App;
 
-/// <summary>Starts Qound: sets the default font, logs unexpected errors and hands over to <see cref="AppHost"/>.</summary>
+/// <summary>Starts Qound: enforces single instance, sets the default font, logs unexpected errors and hands over to <see cref="AppHost"/>.</summary>
 public partial class App : Application
 {
+    private SingleInstance? singleInstance;
     private AppHost? host;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        singleInstance = SingleInstance.Acquire();
+        if (!singleInstance.IsPrimary)
+        {
+            singleInstance.SignalExistingInstance();
+            singleInstance.Dispose();
+            singleInstance = null;
+            Shutdown();
+            return;
+        }
+
         UsePlusJakartaSansEverywhere();
 
         host = new AppHost();
@@ -24,12 +38,14 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += (_, args) =>
             host.Log.Error("Unexpected error in a background task.", args.Exception);
 
-        host.Start();
+        host.Start(StartupArgs.Parse(e.Args));
+        singleInstance.StartListening(() => host.RequestShowFromUser());
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
         host?.Dispose();
+        singleInstance?.Dispose();
         base.OnExit(e);
     }
 

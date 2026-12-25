@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -21,9 +22,10 @@ public sealed class TrayIconHost : IDisposable
     private readonly Action onToggleHotkeys;
     private readonly Action<NoiseCancellation> onSelectNoise;
     private readonly Action onQuit;
-    private readonly DrawingIcon normalIcon;
-    private readonly DrawingIcon dimmedIcon;
+    private readonly byte[] normalIconBytes;
+    private readonly byte[] dimmedIconBytes;
     private readonly TaskbarIcon taskbarIcon;
+    private bool? currentDimmed;
     private bool disposed;
 
     public TrayIconHost(
@@ -39,17 +41,18 @@ public sealed class TrayIconHost : IDisposable
         this.onSelectNoise = onSelectNoise;
         this.onQuit = onQuit;
 
-        normalIcon = LoadIcon("Assets/Icons/Qound-tray.ico");
-        dimmedIcon = LoadIcon("Assets/Icons/Qound-tray-dimmed.ico");
+        normalIconBytes = LoadIconBytes("Assets/Icons/Qound-tray.ico");
+        dimmedIconBytes = LoadIconBytes("Assets/Icons/Qound-tray-dimmed.ico");
 
         taskbarIcon = new TaskbarIcon
         {
-            Icon = normalIcon,
+            Icon = CreateIcon(normalIconBytes),
             ToolTipText = TrayMenuModel.NormalTooltip,
             LeftClickCommand = new RelayCommand(onOpen),
             NoLeftClickDelay = true,
             MenuActivation = H.NotifyIcon.Core.PopupActivationMode.RightClick,
         };
+        currentDimmed = false;
         taskbarIcon.ForceCreate();
     }
 
@@ -61,7 +64,13 @@ public sealed class TrayIconHost : IDisposable
             return;
         }
 
-        taskbarIcon.Icon = model.UseDimmedIcon ? dimmedIcon : normalIcon;
+        // H.NotifyIcon disposes the previous Icon when Icon changes, so create a fresh instance only when state flips.
+        if (currentDimmed != model.UseDimmedIcon)
+        {
+            currentDimmed = model.UseDimmedIcon;
+            taskbarIcon.Icon = CreateIcon(model.UseDimmedIcon ? dimmedIconBytes : normalIconBytes);
+        }
+
         taskbarIcon.ToolTipText = model.Tooltip;
         taskbarIcon.ContextMenu = BuildMenu(model);
     }
@@ -75,8 +84,6 @@ public sealed class TrayIconHost : IDisposable
 
         disposed = true;
         taskbarIcon.Dispose();
-        normalIcon.Dispose();
-        dimmedIcon.Dispose();
     }
 
     private ContextMenu BuildMenu(TrayMenuModel model)
@@ -149,7 +156,7 @@ public sealed class TrayIconHost : IDisposable
         return menu;
     }
 
-    private static DrawingIcon LoadIcon(string relativePath)
+    private static byte[] LoadIconBytes(string relativePath)
     {
         var info = Application.GetResourceStream(new Uri($"pack://application:,,,/{relativePath}"));
         if (info is null)
@@ -158,6 +165,14 @@ public sealed class TrayIconHost : IDisposable
         }
 
         using var stream = info.Stream;
-        return new DrawingIcon(stream);
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        return copy.ToArray();
+    }
+
+    private static DrawingIcon CreateIcon(byte[] bytes)
+    {
+        using var ms = new MemoryStream(bytes, writable: false);
+        return new DrawingIcon(ms);
     }
 }
