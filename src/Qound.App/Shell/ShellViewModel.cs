@@ -27,17 +27,13 @@ public sealed partial class ShellViewModel : ObservableObject
         UiDispatcher ui,
         StatusCardText statusCard,
         object libraryPage,
-        bool hotkeysOn = true,
-        Action? openDevicesDialog = null)
+        object? mixerPage = null,
+        bool hotkeysOn = true)
     {
-        var mixerPage = openDevicesDialog is not null
-            ? new PlaceholderPageViewModel("Mixer", "Change devices", openDevicesDialog)
-            : new PlaceholderPageViewModel("Mixer");
-
         NavItems =
         [
             new NavItemViewModel("Library", Icon("Icon.Library"), libraryPage),
-            new NavItemViewModel("Mixer", Icon("Icon.Mixer"), mixerPage),
+            new NavItemViewModel("Mixer", Icon("Icon.Mixer"), mixerPage ?? new PlaceholderPageViewModel("Mixer")),
             new NavItemViewModel("Settings", Icon("Icon.Settings")),
         ];
         selectedNavItem = NavItems[0];

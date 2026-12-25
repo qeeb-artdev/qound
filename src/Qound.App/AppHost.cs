@@ -4,6 +4,7 @@ using System.Windows;
 using Qound.App.Dialogs;
 using Qound.App.Hotkeys;
 using Qound.App.Library;
+using Qound.App.Mixer;
 using Qound.App.Services;
 using Qound.App.Shell;
 using Qound.Core.Audio;
@@ -30,6 +31,7 @@ internal sealed class AppHost : IDisposable
     private DeviceWatcher? deviceWatcher;
     private Win32HotkeyRegistrar? hotkeyRegistrar;
     private HotkeyService? hotkeyService;
+    private MixerPresenter? mixerPresenter;
     private MainWindow? mainWindow;
     private ShellViewModel? shell;
     private UiDispatcher? ui;
@@ -40,7 +42,7 @@ internal sealed class AppHost : IDisposable
     public AppHost()
     {
         Log = new FileLog(AppPaths.LogsFolder, time);
-        Settings = SettingsStore.CreateDefault();
+        Settings = SettingsStore.CreateDefault(time);
         Messages = new MessageQueue(time);
         Library = ClipLibrary.CreateDefault();
     }
@@ -95,13 +97,23 @@ internal sealed class AppHost : IDisposable
             tile => dialogBridge?.ShowSetHotkey(tile),
             ex => Log.Error("Library action failed.", ex));
 
+        mixerPresenter = new MixerPresenter(
+            Settings,
+            Messages,
+            time,
+            Player is { } chimePlayer ? () => chimePlayer.PlayGenerated(() => new TestChime(), "Test") : null,
+            Player is { } spPeak ? spPeak.TakeSpeakerPeak : null,
+            Player is { } vmPeak ? vmPeak.TakeVirtualMicPeak : null,
+            null);
+        var mixerPage = new MixerViewModel(mixerPresenter, ui, () => dialogBridge?.ShowChangeDevices());
+
         shell = new ShellViewModel(
             Messages,
             ui,
             StatusCardText.For(resolved.StatusState, Settings.Current.NoiseCancellation, resolved.VirtualMicOutputName),
             libraryPage,
-            Settings.Current.HotkeysOn,
-            () => dialogBridge?.ShowChangeDevices());
+            mixerPage,
+            Settings.Current.HotkeysOn);
 
         Settings.Changed += (_, e) => ui.Post(() =>
         {
@@ -128,11 +140,22 @@ internal sealed class AppHost : IDisposable
     {
         disposed = true;
         Log.Info("Qound closed.");
+        try
+        {
+            Settings.Flush();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Pending settings could not be flushed on exit.", ex);
+        }
+
+        mixerPresenter?.Dispose();
         hotkeyService?.Dispose();
         hotkeyRegistrar?.Dispose();
         deviceWatcher?.Dispose();
         deviceCatalog?.Dispose();
         Player?.Dispose();
+        Settings.Dispose();
         Messages.Dispose();
     }
 
