@@ -19,6 +19,10 @@ if (-not (Test-Path $repoDir)) {
 }
 
 $manifest = Join-Path $repoDir "libDF\Cargo.toml"
+Write-Host "Updating time crate in Cargo.lock for Rust 1.80+ compatibility..."
+cargo update --manifest-path $manifest -p time
+if ($LASTEXITCODE -ne 0) { throw "cargo update -p time failed for DeepFilterNet." }
+
 Write-Host "Building DeepFilterNet libDF cdylib..."
 cargo rustc --manifest-path $manifest --lib --release --no-default-features --features capi --crate-type cdylib
 if ($LASTEXITCODE -ne 0) { throw "cargo rustc failed for DeepFilterNet." }
