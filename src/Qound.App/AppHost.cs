@@ -28,6 +28,8 @@ namespace Qound.App;
 internal sealed class AppHost : IDisposable
 {
     private readonly TimeProvider time = TimeProvider.System;
+    private readonly AutoStartSync autoStartSync = new(new RegistryAutoStart());
+    private readonly IFullScreenProbe fullScreenProbe = new FullScreenProbe();
     private readonly object deviceApplyGate = new();
     private MMDeviceCatalog? deviceCatalog;
     private DeviceWatcher? deviceWatcher;
@@ -71,10 +73,12 @@ internal sealed class AppHost : IDisposable
 
     public MessageQueue Messages { get; }
 
-    public void Start()
+    public void Start(StartupArgs? startupArgs = null)
     {
+        var args = startupArgs ?? new StartupArgs(StartHidden: false);
         Log.DeleteOldFiles();
         var settingsState = LoadSettings();
+        SyncAutoStart(Settings.Current.StartWithWindows);
 
         ui = new UiDispatcher(Application.Current.Dispatcher);
         deviceCatalog = new MMDeviceCatalog();
@@ -191,6 +195,11 @@ internal sealed class AppHost : IDisposable
 
         Settings.Changed += (_, e) =>
         {
+            if (e.OldSettings.StartWithWindows != e.NewSettings.StartWithWindows)
+            {
+                SyncAutoStart(e.NewSettings.StartWithWindows);
+            }
+
             if (voicePipeline is not null)
             {
                 voicePipeline.Source.Enabled = e.NewSettings.MicVoiceOn;
@@ -241,7 +250,32 @@ internal sealed class AppHost : IDisposable
         mainWindow.BoundsToSave += SaveWindowBounds;
         mainWindow.InterceptClose = OnMainWindowClosing;
         Application.Current.MainWindow = mainWindow;
-        mainWindow.Show();
+        if (!args.StartHidden)
+        {
+            mainWindow.Show();
+        }
+    }
+
+    /// <summary>Explicit user request (second launch, Open Qound hotkey, or tray) to show and focus the window (Q27).</summary>
+    public void RequestShowFromUser() => ui?.Post(ShowMainWindow);
+
+    /// <summary>True when a full-screen game or presentation is active (background events never pop UI, CLAUDE rule 5).</summary>
+    public bool IsSomethingFullScreen() => fullScreenProbe.IsSomethingFullScreen();
+
+    private void SyncAutoStart(bool startWithWindows)
+    {
+        try
+        {
+            var exePath = Environment.ProcessPath;
+            if (!string.IsNullOrWhiteSpace(exePath))
+            {
+                autoStartSync.Apply(startWithWindows, exePath);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not update Start with Windows entry.", ex);
+        }
     }
 
     /// <summary>Stops audio, unregisters hotkeys, flushes pending settings, removes the tray icon, and exits.</summary>
