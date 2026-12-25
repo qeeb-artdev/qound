@@ -444,6 +444,41 @@
         <Setter Property="TextElement.Foreground" Value="{StaticResource Brand.WarmOffWhite}" />
     </Style>
 
+    <!-- Toggle: 34 x 20 track; on = Amber with Night Black knob, off = Border.Default with Text.Disabled knob (DESIGN). -->
+    <Style x:Key="Toggle.Qound" TargetType="CheckBox">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="{StaticResource Text.Secondary}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ContentPresenter Margin="0,0,8,0" VerticalAlignment="Center"
+                                          RecognizesAccessKey="True" />
+                        <Border x:Name="Track" Width="34" Height="20" CornerRadius="10"
+                                Background="{StaticResource Border.Default}" Padding="3">
+                            <Ellipse x:Name="Knob" Width="14" Height="14"
+                                     Fill="{StaticResource Text.Disabled}"
+                                     HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        </Border>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background" Value="{StaticResource Brand.AmberOrange}" />
+                            <Setter TargetName="Knob" Property="Fill" Value="{StaticResource Brand.NightBlack}" />
+                            <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="{StaticResource Opacity.Disabled}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!--
         Clip tile: a button so a click or Enter plays it. Surface.Card, 1 px border, 10 radius, 12 padding.
         Hover: Border.Strong.

@@ -8,6 +8,9 @@
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=library:LibraryViewModel}">
     <!-- Pinned to the bottom of the Library page (frame 11). Hidden when nothing plays. -->
+    <UserControl.Resources>
+        <library:NullToCollapsedConverter x:Key="CollapsedWhenNull" />
+    </UserControl.Resources>
     <Border Padding="12,10" CornerRadius="10"
             Background="{StaticResource Surface.Card}"
             BorderBrush="{StaticResource Border.Subtle}" BorderThickness="1">
@@ -46,7 +49,7 @@
             <TextBlock Grid.Column="3" Style="{StaticResource Text.Small}" Margin="0,0,14,0"
                        VerticalAlignment="Center" Text="{Binding PlayingTimeText}" />
 
-            <!-- Stop all -->
+            <!-- Stop all with its key chip on the right (DESIGN "Now playing bar") -->
             <Button Grid.Column="4" Style="{StaticResource Button.Secondary}"
                     Command="{Binding StopAllCommand}"
                     AutomationProperties.Name="Stop all">
@@ -54,6 +57,10 @@
                     <controls:Icon Data="{StaticResource Icon.Stop}" Width="13" Height="13" Margin="0,0,6,0"
                                    Foreground="{StaticResource Text.Secondary}" />
                     <TextBlock Text="Stop all" VerticalAlignment="Center" />
+                    <Border Style="{StaticResource KeyChip}" Margin="8,0,0,0" VerticalAlignment="Center"
+                            Visibility="{Binding StopAllKeyText, Converter={StaticResource CollapsedWhenNull}}">
+                        <TextBlock Text="{Binding StopAllKeyText}" VerticalAlignment="Center" />
+                    </Border>
                 </StackPanel>
             </Button>
         </Grid>

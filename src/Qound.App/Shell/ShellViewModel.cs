@@ -15,9 +15,12 @@ public sealed partial class ShellViewModel : ObservableObject
     private NavItemViewModel selectedNavItem;
 
     [ObservableProperty]
-    private ConfirmDialogViewModel? activeDialog;
+    private object? activeDialog;
 
-    public ShellViewModel(MessageQueue messages, UiDispatcher ui, StatusCardText statusCard, object libraryPage)
+    [ObservableProperty]
+    private bool areHotkeysOff;
+
+    public ShellViewModel(MessageQueue messages, UiDispatcher ui, StatusCardText statusCard, object libraryPage, bool hotkeysOn = true)
     {
         NavItems =
         [
@@ -26,6 +29,7 @@ public sealed partial class ShellViewModel : ObservableObject
             new NavItemViewModel("Settings", Icon("Icon.Settings")),
         ];
         selectedNavItem = NavItems[0];
+        areHotkeysOff = !hotkeysOn;
         MessageBar = new MessageBarViewModel(messages, ui);
         StatusCard = new StatusCardViewModel(statusCard);
     }
@@ -38,7 +42,11 @@ public sealed partial class ShellViewModel : ObservableObject
     public StatusCardViewModel StatusCard { get; }
 
     public void ShowConfirm(string title, string message, string confirmLabel, Action onConfirm) =>
-        ActiveDialog = new ConfirmDialogViewModel(title, message, confirmLabel, onConfirm, () => ActiveDialog = null);
+        ActiveDialog = new ConfirmDialogViewModel(title, message, confirmLabel, onConfirm, CloseDialog);
+
+    public void ShowDialog(object dialog) => ActiveDialog = dialog;
+
+    public void CloseDialog() => ActiveDialog = null;
 
     private static Geometry Icon(string key) => (Geometry)Application.Current.FindResource(key);
 }

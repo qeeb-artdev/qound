@@ -1,11 +1,15 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 using Qound.App.Services;
+using Qound.Core.Hotkeys;
 using Qound.Core.Library;
 using Qound.Core.Presentation;
+using Qound.Core.Settings;
+using Qound.Core.Storage;
 
 namespace Qound.App.Library;
 
@@ -16,8 +20,12 @@ namespace Qound.App.Library;
 public sealed partial class LibraryViewModel : ObservableObject
 {
     private readonly LibraryPresenter presenter;
+    private readonly SettingsStore settings;
+    private readonly MessageQueue messages;
+    private readonly HotkeyService hotkeys;
     private readonly UiDispatcher ui;
     private readonly Action<string, string, string, Action> confirmAction;
+    private readonly Action<ClipTileViewModel> openHotkeyDialog;
     private readonly Action<Exception> onError;
     private readonly PlaybackTicker ticker;
     private readonly Dictionary<Guid, ClipTileViewModel> tilesById = [];
@@ -66,20 +74,58 @@ public sealed partial class LibraryViewModel : ObservableObject
     [ObservableProperty]
     private string playingTimeText = "";
 
+    [ObservableProperty]
+    private string stopAllKeyText = "";
+
     public LibraryViewModel(
         LibraryPresenter presenter,
+        SettingsStore settings,
+        MessageQueue messages,
+        HotkeyService hotkeys,
         UiDispatcher ui,
         Action<string, string, string, Action> confirmAction,
+        Action<ClipTileViewModel> openHotkeyDialog,
         Action<Exception> onError)
     {
         this.presenter = presenter;
+        this.settings = settings;
+        this.messages = messages;
+        this.hotkeys = hotkeys;
         this.ui = ui;
         this.confirmAction = confirmAction;
+        this.openHotkeyDialog = openHotkeyDialog;
         this.onError = onError;
         ticker = ui.CreateTicker(UpdatePlaybackTick);
         this.presenter.Changed += (_, _) => QueueRefresh();
         this.presenter.PlaybackChanged += (_, _) => ui.Post(RefreshPlayback);
+        this.settings.Changed += (_, _) => ui.Post(RefreshHotkeySettings);
+        this.hotkeys.ConflictedClipsChanged += (_, _) => ui.Post(RefreshConflicts);
+        stopAllKeyText = settings.Current.StopAllKey;
         Refresh();
+    }
+
+    public bool HotkeysOn
+    {
+        get => settings.Current.HotkeysOn;
+        set
+        {
+            if (settings.Current.HotkeysOn == value)
+            {
+                return;
+            }
+
+            try
+            {
+                settings.Update(s => s with { HotkeysOn = value });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                messages.ShowError(StorageMessages.NotSaved);
+                onError(ex);
+            }
+
+            OnPropertyChanged();
+        }
     }
 
     public string Title => "Library";
@@ -211,6 +257,15 @@ public sealed partial class LibraryViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void SetHotkey(ClipTileViewModel? tile)
+    {
+        if (tile is not null)
+        {
+            openHotkeyDialog(tile);
+        }
+    }
+
+    [RelayCommand]
     private void BeginRename(ClipTileViewModel? tile)
     {
         if (tile is null)
@@ -329,9 +384,25 @@ public sealed partial class LibraryViewModel : ObservableObject
         }
     }
 
+    private void RefreshHotkeySettings()
+    {
+        StopAllKeyText = settings.Current.StopAllKey;
+        OnPropertyChanged(nameof(HotkeysOn));
+    }
+
+    private void RefreshConflicts()
+    {
+        var conflicted = hotkeys.ConflictedClipIds;
+        foreach (var tile in Tiles)
+        {
+            tile.IsHotkeyConflicted = conflicted.Contains(tile.Id);
+        }
+    }
+
     /// <summary>Keeps tile view models whose clip did not change, so only changed tiles redraw.</summary>
     private void UpdateTiles(IReadOnlyList<Clip> clips)
     {
+        var conflicted = hotkeys.ConflictedClipIds;
         var next = new List<ClipTileViewModel>(clips.Count);
         foreach (var clip in clips)
         {
@@ -340,6 +411,7 @@ public sealed partial class LibraryViewModel : ObservableObject
                 tile = new ClipTileViewModel(clip);
             }
 
+            tile.IsHotkeyConflicted = conflicted.Contains(clip.Id);
             next.Add(tile);
         }
 

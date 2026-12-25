@@ -1,11 +1,13 @@
 using System.IO;
 using System.Reflection;
 using System.Windows;
+using Qound.App.Hotkeys;
 using Qound.App.Library;
 using Qound.App.Services;
 using Qound.App.Shell;
 using Qound.Core.Audio;
 using Qound.Core.Audio.Devices;
+using Qound.Core.Hotkeys;
 using Qound.Core.Library;
 using Qound.Core.Logging;
 using Qound.Core.Presentation;
@@ -22,6 +24,9 @@ internal sealed class AppHost : IDisposable
 {
     private readonly TimeProvider time = TimeProvider.System;
     private readonly IAudioDeviceList devices = new WasapiDeviceList();
+    private Win32HotkeyRegistrar? hotkeyRegistrar;
+    private HotkeyService? hotkeyService;
+    private MainWindow? mainWindow;
 
     public AppHost()
     {
@@ -60,29 +65,71 @@ internal sealed class AppHost : IDisposable
             Player is { } clipPlayer ? clipPlayer.StopClip : null);
         LoadLibrary(presenter);
 
-        ConfirmDialogBridge? confirmBridge = null;
+        hotkeyRegistrar = new Win32HotkeyRegistrar(Application.Current.Dispatcher);
+        var hotkeyRegistry = new HotkeyRegistry(Library, Settings);
+        var hotkeyActions = new AppHotkeyActions(ui, presenter, ShowMainWindow);
+        hotkeyService = new HotkeyService(Library, Settings, hotkeyRegistrar, Messages, hotkeyActions);
+
+        ShellDialogBridge? dialogBridge = null;
         var libraryPage = new LibraryViewModel(
             presenter,
+            Settings,
+            Messages,
+            hotkeyService,
             ui,
-            (title, message, confirmLabel, onConfirm) => confirmBridge?.Show(title, message, confirmLabel, onConfirm),
-            ex => Log.Error("Adding sounds failed.", ex));
+            (title, message, confirmLabel, onConfirm) => dialogBridge?.ShowConfirm(title, message, confirmLabel, onConfirm),
+            tile => dialogBridge?.ShowSetHotkey(tile),
+            ex => Log.Error("Library action failed.", ex));
 
         var statusState = cableInputFound ? StatusCardState.Ready : StatusCardState.NoVirtualMic;
-        var shell = new ShellViewModel(Messages, ui, StatusCardText.For(statusState, Settings.Current.NoiseCancellation), libraryPage);
-        confirmBridge = new ConfirmDialogBridge(shell);
+        var shell = new ShellViewModel(
+            Messages,
+            ui,
+            StatusCardText.For(statusState, Settings.Current.NoiseCancellation),
+            libraryPage,
+            Settings.Current.HotkeysOn);
+        Settings.Changed += (_, e) => ui.Post(() => shell.AreHotkeysOff = !e.NewSettings.HotkeysOn);
+        dialogBridge = new ShellDialogBridge(shell, presenter, hotkeyRegistry, hotkeyRegistrar, hotkeyService);
+
+        hotkeyService.Start();
 
         var bounds = WindowPlacement.Fit(Settings.Current.WindowBounds, ScreenWorkAreas.Get());
-        var window = new MainWindow(shell, bounds);
-        window.BoundsToSave += SaveWindowBounds;
-        Application.Current.MainWindow = window;
-        window.Show();
+        mainWindow = new MainWindow(shell, bounds);
+        mainWindow.BoundsToSave += SaveWindowBounds;
+        Application.Current.MainWindow = mainWindow;
+        mainWindow.Show();
     }
 
     public void Dispose()
     {
         Log.Info("Qound closed.");
+        hotkeyService?.Dispose();
+        hotkeyRegistrar?.Dispose();
         Player?.Dispose();
         Messages.Dispose();
+    }
+
+    private void ShowMainWindow()
+    {
+        if (mainWindow is null)
+        {
+            return;
+        }
+
+        if (!mainWindow.IsVisible)
+        {
+            mainWindow.Show();
+        }
+
+        if (mainWindow.WindowState == WindowState.Minimized)
+        {
+            mainWindow.WindowState = WindowState.Normal;
+        }
+
+        mainWindow.Topmost = true;
+        mainWindow.Topmost = false;
+        mainWindow.Activate();
+        mainWindow.Focus();
     }
 
     private string LoadSettings()
@@ -184,9 +231,46 @@ internal sealed class AppHost : IDisposable
         Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
         ?? "unknown";
 
-    private sealed class ConfirmDialogBridge(ShellViewModel shell)
+    private sealed class AppHotkeyActions(UiDispatcher ui, LibraryPresenter presenter, Action showWindow) : IHotkeyActions
     {
-        public void Show(string title, string message, string confirmLabel, Action onConfirm) =>
+        public void PlayClip(Guid clipId) => ui.Post(() => presenter.Play(clipId));
+
+        public void StopAll() => ui.Post(presenter.StopAll);
+
+        public void OpenQound() => ui.Post(showWindow);
+    }
+
+    private sealed class ShellDialogBridge(
+        ShellViewModel shell,
+        LibraryPresenter presenter,
+        HotkeyRegistry registry,
+        IHotkeyRegistrar registrar,
+        HotkeyService hotkeys)
+    {
+        public void ShowConfirm(string title, string message, string confirmLabel, Action onConfirm) =>
             shell.ShowConfirm(title, message, confirmLabel, onConfirm);
+
+        public void ShowSetHotkey(ClipTileViewModel tile)
+        {
+            KeyChord? initial = KeyChord.TryParse(tile.Clip.Hotkey, out var parsed) ? parsed : null;
+            var initialConflicted = hotkeys.ConflictedClipIds.Contains(tile.Id);
+            hotkeys.BeginCapture();
+            var model = new HotkeyDialogModel(
+                HotkeyOwner.ForClip(tile.Id, tile.Name),
+                initial,
+                registry,
+                registrar,
+                initialConflicted);
+            var dialog = new HotkeyDialogViewModel(
+                tile.Name,
+                model,
+                chord => presenter.SetHotkey(tile.Id, chord?.ToString()),
+                () =>
+                {
+                    shell.CloseDialog();
+                    hotkeys.EndCapture();
+                });
+            shell.ShowDialog(dialog);
+        }
     }
 }

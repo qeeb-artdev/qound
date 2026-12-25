@@ -32,6 +32,7 @@ public sealed class HotkeyService : IDisposable
     private readonly Dictionary<HotkeyAction, KeyChord> reportedActionConflicts = [];
     private HashSet<Guid> conflictedClipIds = [];
     private int nextId = 10;
+    private int captureDepth;
     private bool started;
     private bool disposed;
 
@@ -83,6 +84,53 @@ public sealed class HotkeyService : IDisposable
         Sync();
     }
 
+    /// <summary>
+    /// Temporarily unregisters Qound's hotkeys while the Set hotkey dialog is capturing input so pressing an already
+    /// bound Qound key reaches the dialog instead of triggering its action.
+    /// </summary>
+    public void BeginCapture()
+    {
+        lock (gate)
+        {
+            if (disposed || !started)
+            {
+                return;
+            }
+
+            captureDepth++;
+            if (captureDepth == 1)
+            {
+                foreach (var id in registered.Keys.ToArray())
+                {
+                    registrar.Unregister(id);
+                }
+
+                registered.Clear();
+            }
+        }
+    }
+
+    /// <summary>Resumes hotkey registration after the Set hotkey dialog closes.</summary>
+    public void EndCapture()
+    {
+        var shouldSync = false;
+        lock (gate)
+        {
+            if (disposed || !started || captureDepth == 0)
+            {
+                return;
+            }
+
+            captureDepth--;
+            shouldSync = captureDepth == 0;
+        }
+
+        if (shouldSync)
+        {
+            Sync();
+        }
+    }
+
     /// <summary>Re-synchronizes registered hotkeys with the current library and settings.</summary>
     public void Sync()
     {
@@ -91,7 +139,7 @@ public sealed class HotkeyService : IDisposable
 
         lock (gate)
         {
-            if (disposed || !started)
+            if (disposed || !started || captureDepth > 0)
             {
                 return;
             }
