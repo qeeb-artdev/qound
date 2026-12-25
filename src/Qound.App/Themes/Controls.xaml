@@ -337,21 +337,76 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
-                    <Border x:Name="Box" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <ContentPresenter Grid.Column="0" ContentSource="Icon" Margin="0,0,8,0"
-                                              VerticalAlignment="Center" />
-                            <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center"
-                                              RecognizesAccessKey="True" />
-                        </Grid>
-                    </Border>
+                    <Grid>
+                        <Border x:Name="Box" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter Grid.Column="0" ContentSource="Icon" Margin="0,0,8,0"
+                                                  VerticalAlignment="Center" />
+                                <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center"
+                                                  RecognizesAccessKey="True" />
+                                <controls:Icon x:Name="SubArrow" Grid.Column="2" Data="{StaticResource Icon.ChevronDown}"
+                                               Width="12" Height="12" Margin="10,0,0,0"
+                                               Foreground="{StaticResource Text.Muted}" VerticalAlignment="Center"
+                                               Visibility="Collapsed">
+                                    <controls:Icon.RenderTransform>
+                                        <RotateTransform Angle="-90" CenterX="6" CenterY="6" />
+                                    </controls:Icon.RenderTransform>
+                                </controls:Icon>
+                            </Grid>
+                        </Border>
+                        <Popup x:Name="PART_Popup" Placement="Right" AllowsTransparency="True" Focusable="False"
+                               IsOpen="{TemplateBinding IsSubmenuOpen}" PopupAnimation="Fade">
+                            <Border Background="{StaticResource Surface.Raised}"
+                                    BorderBrush="{StaticResource Border.Strong}" BorderThickness="1"
+                                    CornerRadius="10" Padding="6" Margin="4,0,0,0">
+                                <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                            </Border>
+                        </Popup>
+                    </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="Role" Value="SubmenuHeader">
+                            <Setter TargetName="SubArrow" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter TargetName="Box" Property="Background" Value="{StaticResource Surface.Selected}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="{StaticResource Opacity.Disabled}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Checkbox (DESIGN: 16 px, 2 px border, checked: Amber fill with dark check). -->
+    <Style x:Key="CheckBox.Qound" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{StaticResource Text.Secondary}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border x:Name="Box" Width="16" Height="16" CornerRadius="4"
+                                Background="Transparent" BorderBrush="{StaticResource Border.Strong}"
+                                BorderThickness="2" VerticalAlignment="Center">
+                            <controls:Icon x:Name="Check" Data="{StaticResource Icon.Check}" Width="11" Height="11"
+                                           Foreground="{StaticResource Brand.NightBlack}" Visibility="Collapsed" />
+                        </Border>
+                        <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{StaticResource Brand.AmberOrange}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Brand.AmberOrange}" />
+                            <Setter TargetName="Check" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="{StaticResource Opacity.Disabled}" />

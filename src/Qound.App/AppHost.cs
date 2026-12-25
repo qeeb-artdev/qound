@@ -12,6 +12,7 @@ using Qound.Core.Audio.Wasapi;
 using Qound.Core.Devices;
 using Qound.Core.Hotkeys;
 using Qound.Core.Library;
+using Qound.Core.Lifecycle;
 using Qound.Core.Logging;
 using Qound.Core.Presentation;
 using Qound.Core.Settings;
@@ -39,13 +40,16 @@ internal sealed class AppHost : IDisposable
     private NoiseCancellation effectiveNoiseLevel = NoiseCancellation.Off;
     private ICaptureFactory? captureFactory;
     private MixerPresenter? mixerPresenter;
+    private TrayIconHost? trayIcon;
     private MainWindow? mainWindow;
     private ShellViewModel? shell;
     private UiDispatcher? ui;
+    private IReadOnlySet<NoiseCancellation> unavailableNoiseLevels = new HashSet<NoiseCancellation>();
     private string? activeSpeakerId;
     private string? activeVirtualMicId;
     private string? activeMicId;
     private bool micErrorShown;
+    private bool quitting;
     private volatile bool disposed;
 
     public AppHost()
@@ -104,6 +108,7 @@ internal sealed class AppHost : IDisposable
             standardNoiseAvailable,
             highQualityNoiseAvailable);
         effectiveNoiseLevel = noiseResolution.EffectiveLevel;
+        unavailableNoiseLevels = noiseResolution.UnavailableLevels;
         var watchdog = new CpuWatchdog(time);
         HighQualityFallback? hqFallback = null;
         noiseSwitcher = new NoiseModeSwitcher(
@@ -123,7 +128,11 @@ internal sealed class AppHost : IDisposable
                 noiseSwitcher.RequestMode(level);
                 if (deviceWatcher is not null)
                 {
-                    ui?.Post(() => UpdateStatusCard(deviceWatcher.Current));
+                    ui?.Post(() =>
+                    {
+                        UpdateStatusCard(deviceWatcher.Current);
+                        RefreshTray();
+                    });
                 }
             });
         voicePipeline.Suppressor = noiseSwitcher.ProcessFrame;
@@ -203,6 +212,7 @@ internal sealed class AppHost : IDisposable
             {
                 shell.AreHotkeysOff = !e.NewSettings.HotkeysOn;
                 UpdateStatusCard(deviceWatcher.Current);
+                RefreshTray();
             });
         };
         deviceWatcher.Changed += (_, next) =>
@@ -218,15 +228,43 @@ internal sealed class AppHost : IDisposable
         dialogBridge = new ShellDialogBridge(shell, Settings, Messages, presenter, hotkeyRegistry, hotkeyRegistrar, hotkeyService, deviceWatcher, Log);
         hotkeyService.Start();
 
+        trayIcon = new TrayIconHost(
+            ShowMainWindow,
+            presenter.StopAll,
+            ToggleHotkeysFromTray,
+            SelectNoiseFromTray,
+            Quit);
+        RefreshTray();
+
         var bounds = WindowPlacement.Fit(Settings.Current.WindowBounds, ScreenWorkAreas.Get());
         mainWindow = new MainWindow(shell, bounds);
         mainWindow.BoundsToSave += SaveWindowBounds;
+        mainWindow.InterceptClose = OnMainWindowClosing;
         Application.Current.MainWindow = mainWindow;
         mainWindow.Show();
     }
 
+    /// <summary>Stops audio, unregisters hotkeys, flushes pending settings, removes the tray icon, and exits.</summary>
+    public void Quit()
+    {
+        if (quitting)
+        {
+            return;
+        }
+
+        quitting = true;
+        mainWindow?.SaveCurrentBounds();
+        Dispose();
+        Application.Current.Shutdown();
+    }
+
     public void Dispose()
     {
+        if (disposed)
+        {
+            return;
+        }
+
         disposed = true;
         Log.Info("Qound closed.");
         try
@@ -238,6 +276,7 @@ internal sealed class AppHost : IDisposable
             Log.Error("Pending settings could not be flushed on exit.", ex);
         }
 
+        trayIcon?.Dispose();
         mixerPresenter?.Dispose();
         voicePipeline?.Dispose();
         noiseSwitcher?.Dispose();
@@ -248,6 +287,86 @@ internal sealed class AppHost : IDisposable
         Player?.Dispose();
         Settings.Dispose();
         Messages.Dispose();
+    }
+
+    private void RefreshTray() =>
+        trayIcon?.Update(TrayMenuModel.Build(Settings.Current.HotkeysOn, effectiveNoiseLevel, unavailableNoiseLevels));
+
+    private void ToggleHotkeysFromTray()
+    {
+        try
+        {
+            Settings.Update(s => s with { HotkeysOn = !s.HotkeysOn });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Messages.ShowError(StorageMessages.NotSaved);
+        }
+    }
+
+    private void SelectNoiseFromTray(NoiseCancellation level)
+    {
+        if (unavailableNoiseLevels.Contains(level))
+        {
+            return;
+        }
+
+        try
+        {
+            Settings.Update(s => s with { NoiseCancellation = level });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Messages.ShowError(StorageMessages.NotSaved);
+        }
+    }
+
+    private bool OnMainWindowClosing()
+    {
+        if (quitting)
+        {
+            return false;
+        }
+
+        switch (CloseDecision.OnCloseRequested(Settings.Current))
+        {
+            case CloseRequestAction.Exit:
+                Quit();
+                return false;
+            case CloseRequestAction.HideToTray:
+                mainWindow?.Hide();
+                return true;
+            case CloseRequestAction.ShowCloseDialog:
+                shell?.ShowDialog(new CloseToTrayDialogViewModel(OnCloseDialogChoice, () => shell.CloseDialog()));
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void OnCloseDialogChoice(CloseDialogChoice choice, bool dontShowAgain)
+    {
+        var outcome = CloseDecision.OnCloseDialogChoice(Settings.Current, choice, dontShowAgain);
+        if (outcome.UpdatedSettings != Settings.Current)
+        {
+            try
+            {
+                Settings.Update(_ => outcome.UpdatedSettings);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Messages.ShowError(StorageMessages.NotSaved);
+            }
+        }
+
+        if (outcome.ShouldExit)
+        {
+            Quit();
+        }
+        else
+        {
+            mainWindow?.Hide();
+        }
     }
 
     private StatusCardText BuildStatusCard(ResolvedDevices resolved) =>

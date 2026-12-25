@@ -13,6 +13,7 @@ This file is the source text for the About page in the app.
 | RNNoise | Noise cancellation, Standard | BSD 3-Clause, © Xiph.Org Foundation, Jean-Marc Valin and contributors | https://gitlab.xiph.org/xiph/rnnoise |
 | DeepFilterNet | Noise cancellation, High quality | MIT or Apache 2.0 (your choice), © Hendrik Schröter and contributors | https://github.com/Rikorose/DeepFilterNet |
 | CommunityToolkit.Mvvm | App structure (MVVM) | MIT, © .NET Foundation and contributors | https://github.com/CommunityToolkit/dotnet |
+| H.NotifyIcon.Wpf | System tray icon and WPF tray menu | MIT, © havenDV and contributors | https://github.com/HavenDV/H.NotifyIcon |
 | Velopack | Installer and updates | MIT | https://github.com/velopack/velopack |
 
 Some of these are not in the code yet. They are listed because the app is planned to use them. Keep this table in

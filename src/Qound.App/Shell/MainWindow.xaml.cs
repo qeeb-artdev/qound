@@ -27,17 +27,14 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Raised while the window closes, with the size and position to remember.</summary>
+    /// <summary>Raised while the window closes or hides, with the size and position to remember.</summary>
     public event EventHandler<WindowBounds>? BoundsToSave;
 
-    protected override void OnClosing(CancelEventArgs e)
-    {
-        base.OnClosing(e);
-        if (e.Cancel)
-        {
-            return;
-        }
+    /// <summary>Optional handler invoked on user close; return true to intercept and keep the window running in tray.</summary>
+    public Func<bool>? InterceptClose { get; set; }
 
+    public void SaveCurrentBounds()
+    {
         // When maximized or minimized, RestoreBounds holds the normal size and position.
         var normal = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
         if (normal.IsEmpty)
@@ -53,5 +50,20 @@ public partial class MainWindow : Window
             Height = normal.Height,
             Maximized = WindowState == WindowState.Maximized,
         });
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel)
+        {
+            return;
+        }
+
+        SaveCurrentBounds();
+        if (InterceptClose?.Invoke() == true)
+        {
+            e.Cancel = true;
+        }
     }
 }

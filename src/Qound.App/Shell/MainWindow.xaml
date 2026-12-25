@@ -35,6 +35,10 @@
             <dialogs:DevicesDialog />
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type shell:CloseToTrayDialogViewModel}">
+            <shell:CloseToTrayDialog />
+        </DataTemplate>
+
         <!-- A page that isn't built yet. -->
         <DataTemplate DataType="{x:Type shell:PlaceholderPageViewModel}">
             <StackPanel>

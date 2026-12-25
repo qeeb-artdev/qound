@@ -31,5 +31,6 @@ NAudio (MIT) — https://github.com/naudio/NAudio
 NAudio.Vorbis (MIT, Copyright Andrew Ward) — https://github.com/naudio/Vorbis
 NVorbis (MIT, Copyright Andrew Ward) — https://github.com/NVorbis/NVorbis
 CommunityToolkit.Mvvm (MIT, Copyright .NET Foundation) — https://github.com/CommunityToolkit/dotnet
+H.NotifyIcon.Wpf (MIT) — https://github.com/HavenDV/H.NotifyIcon
 Lucide Icons (ISC / Feather MIT) — https://lucide.dev
 Plus Jakarta Sans (SIL Open Font License 1.1) — src/Qound.App/Assets/Fonts/OFL.txt
