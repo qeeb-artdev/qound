@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Qound.Core.Hotkeys;
 using Qound.Core.Library;
 using Qound.Core.Presentation;
 
@@ -31,6 +32,10 @@ public sealed partial class ClipTileViewModel : ObservableObject
     [ObservableProperty]
     private int volumePercent;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HotkeyToolTip))]
+    private bool isHotkeyConflicted;
+
     public ClipTileViewModel(Clip clip)
     {
         Clip = clip;
@@ -56,6 +61,10 @@ public sealed partial class ClipTileViewModel : ObservableObject
     public bool HasHotkey => Clip.Hotkey is not null;
 
     public string HotkeyText => Clip.Hotkey ?? "no key";
+
+    public string? HotkeyToolTip => IsHotkeyConflicted && Clip.Hotkey is { } key
+        ? HotkeyMessages.UsedByOtherApp(key)
+        : null;
 
     public bool HasBadge => Clip.IsMissing || Clip.CannotPlay;
 

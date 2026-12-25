@@ -103,6 +103,24 @@ public sealed class HotkeyServiceTests : LibraryFixture
         Assert.Equal("F12 is used by another app. Use another key.", messages.Current?.Text);
     }
 
+    [Fact]
+    public async Task Capture_suspends_and_resumes_registrations()
+    {
+        var library = LoadedLibrary();
+        await library.ImportAsync([SourceFile("Airhorn.mp3")]);
+        library.SetHotkey(library.Clips[0].Id, "Num1");
+        var (service, registrar, _, _, _) = Create(library);
+        service.Start();
+        Assert.NotEmpty(registrar.Registered);
+
+        service.BeginCapture();
+        Assert.Empty(registrar.Registered);
+
+        service.EndCapture();
+        Assert.Contains(KeyChord.Parse("Num1"), registrar.Registered.Values);
+        Assert.Contains(KeyChord.Parse("Pause"), registrar.Registered.Values);
+    }
+
     internal sealed class FakeRegistrar : IHotkeyRegistrar
     {
         public Dictionary<int, KeyChord> Registered { get; } = [];

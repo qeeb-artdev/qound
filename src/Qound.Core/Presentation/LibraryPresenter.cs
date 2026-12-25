@@ -290,6 +290,9 @@ public sealed class LibraryPresenter
     /// <summary>Renames a clip. Empty names are ignored; failed saves show "Changes not saved".</summary>
     public bool Rename(Guid id, string name) => ApplyEdit(library.Rename(id, name));
 
+    /// <summary>Sets or clears a clip's hotkey text; failed saves show "Changes not saved".</summary>
+    public bool SetHotkey(Guid id, string? hotkey) => ApplyEdit(library.SetHotkey(id, hotkey));
+
     /// <summary>Updates the volume of any playing copy mid-clip without writing to disk.</summary>
     public void PreviewVolume(Guid id, int percent)
     {

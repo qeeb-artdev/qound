@@ -406,4 +406,21 @@ public sealed class LibraryPresenterTests : LibraryFixture
         Assert.Equal(ClipMessages.FileMissing, messages.Current?.Text);
         Assert.True(library.Clips[0].IsMissing);
     }
+
+    [Fact]
+    public async Task Set_hotkey_saves_clears_and_surfaces_save_errors()
+    {
+        var (presenter, library) = await WithClips("Airhorn");
+        var id = library.Clips[0].Id;
+
+        Assert.True(presenter.SetHotkey(id, "Num1"));
+        Assert.Equal("Num1", library.Clips[0].Hotkey);
+
+        Assert.True(presenter.SetHotkey(id, null));
+        Assert.Null(library.Clips[0].Hotkey);
+
+        BreakSaves();
+        Assert.False(presenter.SetHotkey(id, "Num2"));
+        Assert.Equal(StorageMessages.NotSaved, messages.Current?.Text);
+    }
 }

@@ -39,6 +39,14 @@
                 </MenuItem.Icon>
             </MenuItem>
 
+            <MenuItem Style="{StaticResource MenuItem.Qound}" Header="Set hotkey"
+                      Command="{Binding PlacementTarget.Tag.SetHotkeyCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                <MenuItem.Icon>
+                    <controls:Icon Data="{StaticResource Icon.Keyboard}" Width="14" Height="14" />
+                </MenuItem.Icon>
+            </MenuItem>
+
             <MenuItem Style="{StaticResource MenuItem.Qound}" Header="Rename"
                       Command="{Binding PlacementTarget.Tag.BeginRenameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                       CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
@@ -133,8 +141,19 @@
                                            ActiveBrush="{StaticResource Brand.AmberOrange}"
                                            Progress="{Binding PlaybackProgress}" />
                     <DockPanel>
-                        <Border DockPanel.Dock="Right" Style="{StaticResource KeyChip}"
+                        <Border DockPanel.Dock="Right"
+                                ToolTip="{Binding HotkeyToolTip}"
                                 Visibility="{Binding HasHotkey, Converter={StaticResource VisibleWhenTrue}}">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource KeyChip}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsHotkeyConflicted}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{StaticResource State.ErrorBorder}" />
+                                            <Setter Property="TextElement.Foreground" Value="{StaticResource State.Error}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
                             <TextBlock Text="{Binding HotkeyText}" VerticalAlignment="Center" />
                         </Border>
                         <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.Small}" Text="no key"
@@ -161,12 +180,17 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Title and count -->
-        <StackPanel Grid.Row="0" Orientation="Horizontal">
-            <TextBlock Style="{StaticResource Text.PageTitle}" Text="{Binding Title}" />
-            <TextBlock Style="{StaticResource Text.Small}" Margin="10,0,0,2" VerticalAlignment="Bottom"
-                       Text="{Binding CountText}" />
-        </StackPanel>
+        <!-- Title, count, and Hotkeys toggle -->
+        <DockPanel Grid.Row="0">
+            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Toggle.Qound}"
+                      Content="Hotkeys" IsChecked="{Binding HotkeysOn}"
+                      VerticalAlignment="Center" AutomationProperties.Name="Hotkeys" />
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Text.PageTitle}" Text="{Binding Title}" />
+                <TextBlock Style="{StaticResource Text.Small}" Margin="10,0,0,2" VerticalAlignment="Bottom"
+                           Text="{Binding CountText}" />
+            </StackPanel>
+        </DockPanel>
 
         <!-- Search and Add sounds -->
         <Grid Grid.Row="1" Margin="0,14,0,14">

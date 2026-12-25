@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:Qound.App.Controls"
         xmlns:dialogs="clr-namespace:Qound.App.Dialogs"
+        xmlns:hotkeys="clr-namespace:Qound.App.Hotkeys"
         xmlns:shell="clr-namespace:Qound.App.Shell"
         xmlns:library="clr-namespace:Qound.App.Library"
         mc:Ignorable="d"
@@ -23,6 +24,10 @@
 
         <DataTemplate DataType="{x:Type dialogs:ConfirmDialogViewModel}">
             <dialogs:ConfirmDialog />
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type hotkeys:HotkeyDialogViewModel}">
+            <hotkeys:HotkeyDialog />
         </DataTemplate>
 
         <!-- A page that isn't built yet. -->
@@ -82,22 +87,37 @@
                                RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" />
                     </StackPanel>
 
-                    <!-- Status card -->
-                    <Border DockPanel.Dock="Bottom" Margin="10,10,10,14" Padding="12,10"
-                            Background="{StaticResource Surface.Card}" CornerRadius="10"
-                            DataContext="{Binding StatusCard.Text}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource Text.Label}" Text="{Binding Label}" />
-                            <TextBlock Margin="0,4,0,0" FontSize="13" FontWeight="Bold" TextWrapping="Wrap"
-                                       Foreground="{StaticResource Brand.WarmOffWhite}" Text="{Binding Title}" />
-                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
-                                        Visibility="{Binding IsOk, Converter={StaticResource VisibleWhenTrue}}">
-                                <Ellipse Width="7" Height="7" Fill="{StaticResource State.Success}"
-                                         VerticalAlignment="Center" Margin="0,0,6,0" />
-                                <TextBlock Style="{StaticResource Text.Small}" Text="{Binding Detail}" />
+                    <!-- Status card and Hotkeys off indicator -->
+                    <StackPanel DockPanel.Dock="Bottom" Margin="10,10,10,14">
+                        <Border Margin="0,0,0,8" Padding="10,6" CornerRadius="8"
+                                Background="{StaticResource Surface.Card}"
+                                BorderBrush="{StaticResource Border.Default}" BorderThickness="1"
+                                Visibility="{Binding AreHotkeysOff, Converter={StaticResource VisibleWhenTrue}}">
+                            <StackPanel Orientation="Horizontal">
+                                <controls:Icon Data="{StaticResource Icon.Keyboard}" Width="14" Height="14"
+                                               Margin="0,0,8,0" Foreground="{StaticResource Text.Muted}"
+                                               VerticalAlignment="Center" />
+                                <TextBlock Style="{StaticResource Text.Small}" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Text.Secondary}" Text="Hotkeys off"
+                                           VerticalAlignment="Center" />
                             </StackPanel>
-                        </StackPanel>
-                    </Border>
+                        </Border>
+
+                        <Border Padding="12,10" Background="{StaticResource Surface.Card}" CornerRadius="10"
+                                DataContext="{Binding StatusCard.Text}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Text.Label}" Text="{Binding Label}" />
+                                <TextBlock Margin="0,4,0,0" FontSize="13" FontWeight="Bold" TextWrapping="Wrap"
+                                           Foreground="{StaticResource Brand.WarmOffWhite}" Text="{Binding Title}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
+                                            Visibility="{Binding IsOk, Converter={StaticResource VisibleWhenTrue}}">
+                                    <Ellipse Width="7" Height="7" Fill="{StaticResource State.Success}"
+                                             VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock Style="{StaticResource Text.Small}" Text="{Binding Detail}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
 
                     <!-- Navigation -->
                     <ListBox Style="{StaticResource NavList}" Margin="10,0"
