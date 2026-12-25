@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:Qound.App.Controls"
+        xmlns:dialogs="clr-namespace:Qound.App.Dialogs"
         xmlns:shell="clr-namespace:Qound.App.Shell"
         xmlns:library="clr-namespace:Qound.App.Library"
         mc:Ignorable="d"
@@ -18,6 +19,11 @@
         UseLayoutRounding="True">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+        <library:NullToCollapsedConverter x:Key="CollapsedWhenNull" />
+
+        <DataTemplate DataType="{x:Type dialogs:ConfirmDialogViewModel}">
+            <dialogs:ConfirmDialog />
+        </DataTemplate>
 
         <!-- A page that isn't built yet. -->
         <DataTemplate DataType="{x:Type shell:PlaceholderPageViewModel}">
@@ -158,6 +164,13 @@
 
                 <ContentControl Grid.Row="1" Focusable="False" Content="{Binding SelectedNavItem.Page}" />
             </Grid>
+        </Grid>
+
+        <!-- Modal dialog overlay (centred over Overlay.Dim, DESIGN "Window and layout"). -->
+        <Grid Grid.Row="0" Grid.RowSpan="2" Background="{StaticResource Overlay.Dim}"
+              Visibility="{Binding ActiveDialog, Converter={StaticResource CollapsedWhenNull}}">
+            <ContentControl HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Focusable="False" Content="{Binding ActiveDialog}" />
         </Grid>
     </Grid>
 </Window>

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Qound.App.Dialogs;
 using Qound.App.Services;
 using Qound.Core.Presentation;
 
@@ -12,6 +13,9 @@ public sealed partial class ShellViewModel : ObservableObject
 {
     [ObservableProperty]
     private NavItemViewModel selectedNavItem;
+
+    [ObservableProperty]
+    private ConfirmDialogViewModel? activeDialog;
 
     public ShellViewModel(MessageQueue messages, UiDispatcher ui, StatusCardText statusCard, object libraryPage)
     {
@@ -32,6 +36,9 @@ public sealed partial class ShellViewModel : ObservableObject
     public MessageBarViewModel MessageBar { get; }
 
     public StatusCardViewModel StatusCard { get; }
+
+    public void ShowConfirm(string title, string message, string confirmLabel, Action onConfirm) =>
+        ActiveDialog = new ConfirmDialogViewModel(title, message, confirmLabel, onConfirm, () => ActiveDialog = null);
 
     private static Geometry Icon(string key) => (Geometry)Application.Current.FindResource(key);
 }

@@ -255,4 +255,155 @@ public sealed class LibraryPresenterTests : LibraryFixture
 
         Assert.Equal(1, changes);
     }
+
+    [Fact]
+    public async Task Playing_clip_tracks_active_playback_until_finished()
+    {
+        var (presenter, library) = await WithClips("Airhorn");
+        var id = library.Clips[0].Id;
+        var outputs = new Tests.Audio.FakeOutputs();
+        var loader = new Tests.Audio.FakeLoader();
+        loader.AddClip(Path.Combine(Sounds, "Airhorn.mp3"), 48000, 0.5f);
+        using var real = new ClipPlayer(outputs, loader);
+        real.Start();
+        player = r => real.Play(r);
+
+        var playbackEvents = 0;
+        presenter.PlaybackChanged += (_, _) => playbackEvents++;
+
+        presenter.Play(id);
+
+        Assert.True(presenter.IsPlaying);
+        Assert.Equal(id, presenter.PlayingClipId);
+        Assert.Equal("Airhorn", presenter.PlayingClipName);
+        Assert.True(presenter.PlayingHasVirtualMic);
+        Assert.Equal("0:00 / 0:01", presenter.PlaybackTimeText);
+        Assert.Equal(1, playbackEvents);
+
+        outputs.Speaker.Pull(24000);
+        outputs.VirtualMic!.Pull(24000);
+        Assert.Equal(0.5d, presenter.PlaybackProgress, 2);
+
+        outputs.Speaker.Pull(24000);
+        outputs.VirtualMic.Pull(24000);
+        outputs.Speaker.Pull(10);
+        outputs.VirtualMic.Pull(10);
+        Assert.False(presenter.IsPlaying);
+        Assert.Null(presenter.PlayingClipId);
+        Assert.Equal("", presenter.PlaybackTimeText);
+        Assert.Equal(2, playbackEvents);
+    }
+
+    [Fact]
+    public async Task Stop_all_stops_playing_clips_and_clears_state()
+    {
+        var (presenter, library) = await WithClips("Airhorn");
+        var id = library.Clips[0].Id;
+        var outputs = new Tests.Audio.FakeOutputs(virtualMicRate: null);
+        var loader = new Tests.Audio.FakeLoader();
+        loader.AddClip(Path.Combine(Sounds, "Airhorn.mp3"), 48000, 0.5f);
+        using var real = new ClipPlayer(outputs, loader);
+        real.Start();
+        var wrapped = new LibraryPresenter(library, messages, r => real.Play(r), real.StopAll, real.StopClip);
+
+        wrapped.Play(id);
+        Assert.True(wrapped.IsPlaying);
+        Assert.False(wrapped.PlayingHasVirtualMic);
+
+        wrapped.StopAll();
+        outputs.Speaker.Pull(10);
+
+        Assert.False(wrapped.IsPlaying);
+        Assert.Equal(0, real.ActiveCount);
+    }
+
+    [Fact]
+    public async Task Rename_updates_name_and_keeps_clip_playing()
+    {
+        var (presenter, library) = await WithClips("Old");
+        var id = library.Clips[0].Id;
+        var outputs = new Tests.Audio.FakeOutputs();
+        var loader = new Tests.Audio.FakeLoader();
+        loader.AddClip(Path.Combine(Sounds, "Old.mp3"), 48000, 0.5f);
+        using var real = new ClipPlayer(outputs, loader);
+        real.Start();
+        player = r => real.Play(r);
+        presenter.Play(id);
+
+        Assert.False(presenter.Rename(id, "   "));
+        Assert.Equal("Old", library.Clips[0].Name);
+
+        Assert.True(presenter.Rename(id, "New name"));
+        Assert.Equal("New name", library.Clips[0].Name);
+        Assert.True(presenter.IsPlaying);
+        Assert.Equal("New name", presenter.PlayingClipName);
+    }
+
+    [Fact]
+    public async Task Set_volume_and_preview_update_active_playback_and_save()
+    {
+        var (presenter, library) = await WithClips("Airhorn");
+        var id = library.Clips[0].Id;
+        var outputs = new Tests.Audio.FakeOutputs();
+        var loader = new Tests.Audio.FakeLoader();
+        loader.AddClip(Path.Combine(Sounds, "Airhorn.mp3"), 48000, 0.5f);
+        using var real = new ClipPlayer(outputs, loader);
+        real.Start();
+        player = r => real.Play(r);
+
+        var playback = presenter.Play(id)!.Playback!;
+        presenter.PreviewVolume(id, 40);
+        Assert.Equal(0.4f, playback.Volume, 4);
+        Assert.Equal(100, library.Clips[0].VolumePercent);
+
+        Assert.True(presenter.SetVolume(id, 130));
+        Assert.Equal(1.3f, playback.Volume, 4);
+        Assert.Equal(130, library.Clips[0].VolumePercent);
+    }
+
+    [Fact]
+    public async Task Move_and_remove_update_library_and_surface_save_errors()
+    {
+        var (presenter, library) = await WithClips("One", "Two");
+        var first = library.Clips[0].Id;
+
+        Assert.True(presenter.Move(first, 1));
+        Assert.Equal(["Two", "One"], library.Clips.Select(c => c.Name));
+
+        var outputs = new Tests.Audio.FakeOutputs();
+        var loader = new Tests.Audio.FakeLoader();
+        loader.AddClip(Path.Combine(Sounds, "One.mp3"), 48000, 0.5f);
+        using var real = new ClipPlayer(outputs, loader);
+        real.Start();
+        var stopped = false;
+        var wrapped = new LibraryPresenter(library, messages, r => real.Play(r), real.StopAll, id =>
+        {
+            stopped = id == first;
+            real.StopClip(id);
+        });
+        wrapped.Play(first);
+
+        Assert.True(wrapped.Remove(first));
+        Assert.True(stopped);
+        Assert.False(wrapped.IsPlaying);
+        Assert.Single(library.Clips);
+
+        BreakSaves();
+        Assert.False(wrapped.Rename(library.Clips[0].Id, "Fail"));
+        Assert.Equal(StorageMessages.NotSaved, messages.Current?.Text);
+    }
+
+    [Fact]
+    public async Task Path_for_folder_checks_missing_files()
+    {
+        var (presenter, library) = await WithClips("Airhorn");
+        var id = library.Clips[0].Id;
+
+        Assert.Equal(Path.Combine(Sounds, "Airhorn.mp3"), presenter.PathForFolder(id));
+
+        File.Delete(Path.Combine(Sounds, "Airhorn.mp3"));
+        Assert.Null(presenter.PathForFolder(id));
+        Assert.Equal(ClipMessages.FileMissing, messages.Current?.Text);
+        Assert.True(library.Clips[0].IsMissing);
+    }
 }

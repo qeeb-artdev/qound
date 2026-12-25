@@ -9,17 +9,106 @@
              d:DataContext="{d:DesignInstance Type=library:LibraryViewModel}"
              AllowDrop="True" Background="Transparent"
              PreviewDragEnter="OnDragOver" PreviewDragOver="OnDragOver" PreviewDrop="OnDrop">
-    <!-- Canvas frames 7 (empty), 8 (sounds added) and 9 (search). The whole page takes dropped files and folders. -->
+    <!-- Canvas frames 7 to 11 and 14: empty, added, search, right-click menu, playing, ended. -->
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
         <library:NullToCollapsedConverter x:Key="CollapsedWhenNull" />
         <library:FalseToVisibleConverter x:Key="VisibleWhenFalse" />
 
+        <!-- Tile right-click menu (frame 10). Set hotkey is added in piece 5. -->
+        <ContextMenu x:Key="TileContextMenu" Style="{StaticResource ContextMenu.Qound}"
+                     Closed="OnTileContextMenuClosed">
+            <!-- Clip name header -->
+            <MenuItem IsHitTestVisible="False" Focusable="False" Padding="10,6">
+                <MenuItem.Template>
+                    <ControlTemplate TargetType="MenuItem">
+                        <TextBlock Padding="{TemplateBinding Padding}" FontSize="14.3" FontWeight="Bold"
+                                   Foreground="{StaticResource Brand.WarmOffWhite}" TextTrimming="CharacterEllipsis"
+                                   MaxWidth="210"
+                                   Text="{Binding PlacementTarget.DataContext.Name, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                    </ControlTemplate>
+                </MenuItem.Template>
+            </MenuItem>
+            <Separator Style="{StaticResource Separator.Qound}" />
+
+            <MenuItem Style="{StaticResource MenuItem.Qound}" Header="Play"
+                      Command="{Binding PlacementTarget.Tag.PlayCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                <MenuItem.Icon>
+                    <controls:Icon Data="{StaticResource Icon.Play}" Width="14" Height="14" />
+                </MenuItem.Icon>
+            </MenuItem>
+
+            <MenuItem Style="{StaticResource MenuItem.Qound}" Header="Rename"
+                      Command="{Binding PlacementTarget.Tag.BeginRenameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                <MenuItem.Icon>
+                    <controls:Icon Data="{StaticResource Icon.Pencil}" Width="14" Height="14" />
+                </MenuItem.Icon>
+            </MenuItem>
+
+            <!-- Clip volume: 0 to 150% slider inside the menu -->
+            <MenuItem StaysOpenOnClick="True" Focusable="False">
+                <MenuItem.Template>
+                    <ControlTemplate TargetType="MenuItem">
+                        <StackPanel Margin="10,6" Width="190">
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock DockPanel.Dock="Right" FontSize="11.7"
+                                           Foreground="{StaticResource Text.Muted}">
+                                    <Run Text="{Binding PlacementTarget.DataContext.VolumePercent, RelativeSource={RelativeSource AncestorType=ContextMenu}, Mode=OneWay}" /><Run Text="%" />
+                                </TextBlock>
+                                <StackPanel Orientation="Horizontal">
+                                    <controls:Icon Data="{StaticResource Icon.Volume}" Width="14" Height="14"
+                                                   Margin="0,0,8,0" VerticalAlignment="Center" />
+                                    <TextBlock FontSize="11.7" Foreground="{StaticResource Brand.WarmOffWhite}"
+                                               Text="Clip volume" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DockPanel>
+                            <Slider Style="{StaticResource Slider.Qound}" Minimum="0" Maximum="150"
+                                    TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="10"
+                                    Tag="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                    Value="{Binding PlacementTarget.DataContext.VolumePercent, RelativeSource={RelativeSource AncestorType=ContextMenu}, Mode=TwoWay}"
+                                    ValueChanged="OnTileVolumeChanged"
+                                    Thumb.DragCompleted="OnTileVolumeDragCompleted"
+                                    LostKeyboardFocus="OnTileVolumeLostFocus" />
+                        </StackPanel>
+                    </ControlTemplate>
+                </MenuItem.Template>
+            </MenuItem>
+
+            <MenuItem Style="{StaticResource MenuItem.Qound}" Header="Show in folder"
+                      Command="{Binding PlacementTarget.Tag.ShowInFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                <MenuItem.Icon>
+                    <controls:Icon Data="{StaticResource Icon.FolderOpen}" Width="14" Height="14" />
+                </MenuItem.Icon>
+            </MenuItem>
+
+            <Separator Style="{StaticResource Separator.Qound}" />
+
+            <MenuItem Style="{StaticResource MenuItem.Qound}" Header="Remove"
+                      Foreground="{StaticResource State.Danger}"
+                      Command="{Binding PlacementTarget.Tag.RequestRemoveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                <MenuItem.Icon>
+                    <controls:Icon Data="{StaticResource Icon.Trash}" Width="14" Height="14"
+                                   Foreground="{StaticResource State.Danger}" />
+                </MenuItem.Icon>
+            </MenuItem>
+        </ContextMenu>
+
         <!-- One clip tile: name and badge, waveform, then length and key chip (DESIGN "Clip tile"). -->
         <DataTemplate x:Key="TileTemplate" DataType="{x:Type library:ClipTileViewModel}">
             <Button Style="{StaticResource Button.Tile}"
+                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                    ContextMenu="{StaticResource TileContextMenu}"
+                    AllowDrop="True"
                     Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                     CommandParameter="{Binding}"
+                    PreviewMouseLeftButtonDown="OnTileMouseDown"
+                    PreviewMouseMove="OnTileMouseMove"
+                    DragEnter="OnTileDragOver" DragOver="OnTileDragOver"
+                    DragLeave="OnTileDragLeave" Drop="OnTileDrop"
                     AutomationProperties.Name="{Binding Name}">
                 <StackPanel>
                     <DockPanel>
@@ -27,11 +116,22 @@
                                        Margin="6,0,0,0" Foreground="{StaticResource State.Error}"
                                        ToolTip="{Binding BadgeText}" AutomationProperties.Name="{Binding BadgeText}"
                                        Visibility="{Binding HasBadge, Converter={StaticResource VisibleWhenTrue}}" />
-                        <TextBlock Text="{Binding Name}" FontSize="15.4" FontWeight="Bold" LineHeight="20"
-                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                        <Grid>
+                            <TextBlock Text="{Binding Name}" FontSize="15.4" FontWeight="Bold" LineHeight="20"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"
+                                       Visibility="{Binding IsRenaming, Converter={StaticResource VisibleWhenFalse}}" />
+                            <TextBox Style="{StaticResource Input.Inline}"
+                                     Text="{Binding DraftName, UpdateSourceTrigger=PropertyChanged}"
+                                     Visibility="{Binding IsRenaming, Converter={StaticResource VisibleWhenTrue}}"
+                                     IsVisibleChanged="OnRenameBoxVisibleChanged"
+                                     PreviewKeyDown="OnRenameBoxKeyDown"
+                                     LostKeyboardFocus="OnRenameBoxLostFocus" />
+                        </Grid>
                     </DockPanel>
                     <controls:WaveformBars Height="18" Margin="0,6" Peaks="{Binding Peaks}"
-                                           Brush="{StaticResource Waveform.Idle}" />
+                                           Brush="{StaticResource Waveform.Idle}"
+                                           ActiveBrush="{StaticResource Brand.AmberOrange}"
+                                           Progress="{Binding PlaybackProgress}" />
                     <DockPanel>
                         <Border DockPanel.Dock="Right" Style="{StaticResource KeyChip}"
                                 Visibility="{Binding HasHotkey, Converter={StaticResource VisibleWhenTrue}}">
@@ -40,7 +140,10 @@
                         <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.Small}" Text="no key"
                                    Visibility="{Binding HasHotkey, Converter={StaticResource VisibleWhenFalse}}" />
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Text.Small}" Text="{Binding DurationText}" />
+                            <controls:Icon Data="{StaticResource Icon.Play}" Width="10" Height="10" Margin="0,0,5,0"
+                                           Foreground="{StaticResource Brand.AmberOrange}" VerticalAlignment="Center"
+                                           Visibility="{Binding IsPlaying, Converter={StaticResource VisibleWhenTrue}}" />
+                            <TextBlock Style="{StaticResource Text.Small}" Text="{Binding DisplayDurationText}" />
                             <TextBlock Style="{StaticResource Text.Small}" Margin="8,0,0,0" Text="{Binding LongNote}" />
                         </StackPanel>
                     </DockPanel>
@@ -54,6 +157,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
@@ -167,5 +271,9 @@
                 </ScrollViewer>
             </Border>
         </StackPanel>
+
+        <!-- Now playing bar (frame 11): pinned to the bottom while a clip plays. -->
+        <library:NowPlayingBar Grid.Row="4" Margin="0,12,0,0"
+                               Visibility="{Binding IsPlaying, Converter={StaticResource VisibleWhenTrue}}" />
     </Grid>
 </UserControl>
