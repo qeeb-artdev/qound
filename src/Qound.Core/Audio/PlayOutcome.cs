@@ -11,6 +11,9 @@ public enum PlayError
 
     /// <summary>The file exists but cannot be decoded.</summary>
     CannotDecode,
+
+    /// <summary>No speaker output is open (Q37).</summary>
+    NoSpeaker,
 }
 
 /// <summary>The result of asking to play a clip. Playing never throws for a bad clip.</summary>

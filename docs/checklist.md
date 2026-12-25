@@ -1,8 +1,8 @@
 # Qound V1 release checklist
 
-Last updated 25 Dec 2026, 7:28 PM (Malaysia time). Repo checked: PRs 1 to 19 merged.
+Last updated 25 Dec 2026, 7:35 PM (Malaysia time). Repo checked: PRs 1 to 20 merged.
 
-**55%**: 22 of 40 steps done, 2 in progress
+**55%**: 22 of 40 steps done, 3 in progress
 
 Legend: `[x]` done, `[ ]` not started, `[ ]` with *(in progress)* = in progress
 
@@ -37,7 +37,7 @@ Legend: `[x]` done, `[ ]` not started, `[ ]` with *(in progress)* = in progress
 - [x] 3b. Engine follow-ups ([PR 13](https://github.com/qeeb-artdev/qound/pull/13))
 - [x] 4\. Library screen: shell, Library page, right-click menu, rename, volume, remove, reorder, playing state, now-playing bar ([PR 11](https://github.com/qeeb-artdev/qound/pull/11), [PR 14](https://github.com/qeeb-artdev/qound/pull/14), [PR 16](https://github.com/qeeb-artdev/qound/pull/16))
 - [x] 5\. Global hotkeys with the “key already used” error ([PR 17](https://github.com/qeeb-artdev/qound/pull/17), [PR 19](https://github.com/qeeb-artdev/qound/pull/19))
-- [ ] 6\. Devices: Change devices dialog
+- [ ] 6\. Devices: Change devices dialog: core catalog, finder, selection, watcher, bus swap done ([PR 20](https://github.com/qeeb-artdev/qound/pull/20)); next Change devices dialog and live status card *(in progress)*
 - [ ] 7\. Mixer: Personal, Others, Mic Voice, Volume, striped meters, Test
 - [ ] 8\. Noise cancellation Standard (RNNoise)
 - [ ] 9\. Noise cancellation High quality (DeepFilterNet) with CPU fallback

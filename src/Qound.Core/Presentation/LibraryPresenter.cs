@@ -253,6 +253,9 @@ public sealed class LibraryPresenter
                 messages.ShowError(outcome.Message ?? ClipMessages.CannotDecode(clip.Name));
                 library.MarkCannotPlay(clip.Id);
                 break;
+            case PlayError.NoSpeaker:
+                messages.ShowError(outcome.Message ?? AudioMessages.NoSpeaker);
+                break;
             default:
                 if (outcome.Started)
                 {
