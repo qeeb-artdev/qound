@@ -6,6 +6,7 @@
         xmlns:controls="clr-namespace:Qound.App.Controls"
         xmlns:dialogs="clr-namespace:Qound.App.Dialogs"
         xmlns:hotkeys="clr-namespace:Qound.App.Hotkeys"
+        xmlns:mixer="clr-namespace:Qound.App.Mixer"
         xmlns:shell="clr-namespace:Qound.App.Shell"
         xmlns:library="clr-namespace:Qound.App.Library"
         mc:Ignorable="d"
@@ -46,9 +47,14 @@
             </StackPanel>
         </DataTemplate>
 
-        <!-- The Library page (frames 7 to 9). -->
+        <!-- The Library page (frames 7 to 11 and 14). -->
         <DataTemplate DataType="{x:Type library:LibraryViewModel}">
             <library:LibraryView />
+        </DataTemplate>
+
+        <!-- The Mixer page (frames 15 and 17). -->
+        <DataTemplate DataType="{x:Type mixer:MixerViewModel}">
+            <mixer:MixerView />
         </DataTemplate>
 
         <!-- A nav item: icon (Amber when selected) and label. -->

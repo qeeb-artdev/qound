@@ -314,6 +314,54 @@ public sealed class ClipPlayer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Plays an in-memory generated stream (such as the 2-second <see cref="TestChime"/>) once to every open output,
+    /// without stopping any library clips.
+    /// </summary>
+    public PlayOutcome PlayGenerated(Func<IClipStream> streamFactory, string name, bool speakerOnly = false)
+    {
+        if (!started)
+        {
+            throw new InvalidOperationException("Call Start before Play.");
+        }
+
+        lock (playGate)
+        {
+            var speakerBus = speaker;
+            if (speakerBus is null)
+            {
+                return new PlayOutcome(null, PlayError.NoSpeaker, AudioMessages.NoSpeaker, virtualMic is null);
+            }
+
+            var virtualBus = speakerOnly ? null : virtualMic;
+            var buses = virtualBus is null ? new[] { speakerBus } : new[] { speakerBus, virtualBus };
+            var streams = new List<IClipStream>(buses.Length);
+            try
+            {
+                foreach (var _ in buses)
+                {
+                    streams.Add(streamFactory());
+                }
+            }
+            catch
+            {
+                DisposeAll(streams);
+                throw;
+            }
+
+            var playback = new ClipPlayback(Guid.Empty, name, 1f, buses.Length, streams[0].Duration);
+            active[playback] = 0;
+            playback.Finished += (_, _) => active.TryRemove(playback, out _);
+
+            for (var i = 0; i < buses.Length; i++)
+            {
+                buses[i].Add(playback.CreateSource(streams[i]));
+            }
+
+            return new PlayOutcome(playback, PlayError.None, null, virtualMic is null);
+        }
+    }
+
     /// <summary>The largest Speaker sample since the last call (0 when there is no Speaker), then starts again from 0.</summary>
     public float TakeSpeakerPeak() => speaker?.TakePeakLevel() ?? 0f;
 
