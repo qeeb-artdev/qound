@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
@@ -16,7 +17,9 @@ public sealed partial class LibraryViewModel : ObservableObject
 {
     private readonly LibraryPresenter presenter;
     private readonly UiDispatcher ui;
+    private readonly Action<string, string, string, Action> confirmAction;
     private readonly Action<Exception> onError;
+    private readonly PlaybackTicker ticker;
     private readonly Dictionary<Guid, ClipTileViewModel> tilesById = [];
     private int refreshQueued;
 
@@ -48,12 +51,34 @@ public sealed partial class LibraryViewModel : ObservableObject
     [ObservableProperty]
     private bool showStatus;
 
-    public LibraryViewModel(LibraryPresenter presenter, UiDispatcher ui, Action<Exception> onError)
+    [ObservableProperty]
+    private bool isPlaying;
+
+    [ObservableProperty]
+    private string playingClipName = "";
+
+    [ObservableProperty]
+    private string playingRouteText = "";
+
+    [ObservableProperty]
+    private double playbackProgress;
+
+    [ObservableProperty]
+    private string playingTimeText = "";
+
+    public LibraryViewModel(
+        LibraryPresenter presenter,
+        UiDispatcher ui,
+        Action<string, string, string, Action> confirmAction,
+        Action<Exception> onError)
     {
         this.presenter = presenter;
         this.ui = ui;
+        this.confirmAction = confirmAction;
         this.onError = onError;
-        presenter.Changed += (_, _) => QueueRefresh();
+        ticker = ui.CreateTicker(UpdatePlaybackTick);
+        this.presenter.Changed += (_, _) => QueueRefresh();
+        this.presenter.PlaybackChanged += (_, _) => ui.Post(RefreshPlayback);
         Refresh();
     }
 
@@ -63,6 +88,8 @@ public sealed partial class LibraryViewModel : ObservableObject
     public ObservableCollection<ClipTileViewModel> Tiles { get; } = [];
 
     public string ShowListText => IsSkippedListOpen ? "Hide list" : "Show list";
+
+    public bool CanReorder => !presenter.IsSearching;
 
     /// <summary>The search box. Filters as the user types.</summary>
     public string SearchText
@@ -74,6 +101,7 @@ public sealed partial class LibraryViewModel : ObservableObject
             {
                 presenter.SearchText = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(CanReorder));
             }
         }
     }
@@ -92,11 +120,70 @@ public sealed partial class LibraryViewModel : ObservableObject
         }
     }
 
+    public void CommitRename(ClipTileViewModel tile)
+    {
+        if (!tile.IsRenaming)
+        {
+            return;
+        }
+
+        tile.IsRenaming = false;
+        if (!presenter.Rename(tile.Id, tile.DraftName))
+        {
+            tile.DraftName = tile.Name;
+        }
+    }
+
+    public void CancelRename(ClipTileViewModel tile)
+    {
+        if (!tile.IsRenaming)
+        {
+            return;
+        }
+
+        tile.IsRenaming = false;
+        tile.DraftName = tile.Name;
+    }
+
+    public void PreviewVolume(ClipTileViewModel tile) =>
+        presenter.PreviewVolume(tile.Id, tile.VolumePercent);
+
+    public void CommitVolume(ClipTileViewModel tile)
+    {
+        if (tile.VolumePercent != tile.Clip.VolumePercent)
+        {
+            presenter.SetVolume(tile.Id, tile.VolumePercent);
+        }
+    }
+
+    public void MoveTile(ClipTileViewModel source, ClipTileViewModel target)
+    {
+        if (!CanReorder || source.Id == target.Id)
+        {
+            return;
+        }
+
+        var targetIndex = Tiles.IndexOf(target);
+        if (targetIndex >= 0)
+        {
+            presenter.Move(source.Id, targetIndex);
+        }
+    }
+
+    public void ClearDropTargets()
+    {
+        foreach (var tile in Tiles)
+        {
+            tile.IsDropTarget = false;
+        }
+    }
+
     [RelayCommand]
     private void ClearSearch()
     {
         presenter.ClearSearch();
         OnPropertyChanged(nameof(SearchText));
+        OnPropertyChanged(nameof(CanReorder));
     }
 
     [RelayCommand]
@@ -117,11 +204,56 @@ public sealed partial class LibraryViewModel : ObservableObject
     [RelayCommand]
     private void Play(ClipTileViewModel? tile)
     {
-        if (tile is not null)
+        if (tile is not null && !tile.IsRenaming)
         {
             presenter.Play(tile.Id);
         }
     }
+
+    [RelayCommand]
+    private void BeginRename(ClipTileViewModel? tile)
+    {
+        if (tile is null)
+        {
+            return;
+        }
+
+        foreach (var other in Tiles)
+        {
+            if (other.IsRenaming && other != tile)
+            {
+                CancelRename(other);
+            }
+        }
+
+        tile.DraftName = tile.Name;
+        tile.IsRenaming = true;
+    }
+
+    [RelayCommand]
+    private void ShowInFolder(ClipTileViewModel? tile)
+    {
+        if (tile is null || presenter.PathForFolder(tile.Id) is not { } path)
+        {
+            return;
+        }
+
+        Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+    }
+
+    [RelayCommand]
+    private void RequestRemove(ClipTileViewModel? tile)
+    {
+        if (tile is null)
+        {
+            return;
+        }
+
+        confirmAction("Remove sound", LibraryMessages.ConfirmRemove(tile.Name), "Remove", () => presenter.Remove(tile.Id));
+    }
+
+    [RelayCommand]
+    private void StopAll() => presenter.StopAll();
 
     [RelayCommand]
     private void ToggleSkippedList() => IsSkippedListOpen = !IsSkippedListOpen;
@@ -153,7 +285,48 @@ public sealed partial class LibraryViewModel : ObservableObject
             IsSkippedListOpen = false;
         }
 
+        OnPropertyChanged(nameof(CanReorder));
         UpdateTiles(presenter.Visible);
+        RefreshPlayback();
+    }
+
+    private void RefreshPlayback()
+    {
+        var playing = presenter.IsPlaying;
+        IsPlaying = playing;
+        ticker.SetRunning(playing);
+        UpdatePlaybackTick();
+    }
+
+    private void UpdatePlaybackTick()
+    {
+        var playingId = presenter.PlayingClipId;
+        var progress = presenter.PlaybackProgress;
+        var timeText = presenter.PlaybackTimeText;
+        var playing = presenter.IsPlaying;
+
+        if (playing)
+        {
+            PlayingClipName = presenter.PlayingClipName ?? "";
+            PlayingRouteText = presenter.PlayingHasVirtualMic ? "to you + your mic" : "to you";
+            PlaybackProgress = progress;
+            PlayingTimeText = timeText;
+        }
+        else
+        {
+            IsPlaying = false;
+            PlayingClipName = "";
+            PlayingRouteText = "";
+            PlaybackProgress = 0d;
+            PlayingTimeText = "";
+            ticker.SetRunning(false);
+        }
+
+        foreach (var tile in Tiles)
+        {
+            var isTilePlaying = playing && playingId == tile.Id;
+            tile.UpdatePlayback(isTilePlaying, progress, timeText);
+        }
     }
 
     /// <summary>Keeps tile view models whose clip did not change, so only changed tiles redraw.</summary>

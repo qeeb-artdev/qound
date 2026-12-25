@@ -389,6 +389,24 @@ public class ClipPlayerFollowupTests
         Assert.Equal(0, allocated);
     }
 
+    [Fact]
+    public void Stop_clip_stops_only_that_clip()
+    {
+        var (player, outputs, loader) = Create(PlayingClipRule.Overlap);
+        loader.AddClip("a.wav", frames: 1000, level: 0.5f);
+        loader.AddClip("test.wav", frames: 1000, level: 0.25f);
+        var a = player.Play(Request("a.wav", A)).Playback!;
+        var chime = player.Play(new ClipRequest("test.wav", "Test")).Playback!;
+
+        player.StopClip(A);
+
+        Assert.True(a.IsStopped);
+        Assert.False(chime.IsStopped);
+        AssertAll(outputs.Speaker.Pull(10), 0.25f);
+        AssertAll(outputs.VirtualMic!.Pull(10), 0.25f);
+        Assert.Equal(1, player.ActiveCount);
+    }
+
     /// <summary>A decoder whose length is shorter than what it really plays.</summary>
     private sealed class LongerThanItSaysLoader : IClipLoader
     {

@@ -193,6 +193,23 @@ public sealed class ClipPlayer : IDisposable
     /// <summary>The largest Virtual Mic sample since the last call (0 when there is none), then starts again from 0.</summary>
     public float TakeVirtualMicPeak() => virtualMic?.TakePeakLevel() ?? 0f;
 
+    /// <summary>Stops every playing copy of <paramref name="clipId"/>.</summary>
+    public void StopClip(Guid clipId)
+    {
+        if (clipId == Guid.Empty)
+        {
+            return;
+        }
+
+        foreach (var playback in active.Keys)
+        {
+            if (playback.ClipId == clipId)
+            {
+                playback.Stop();
+            }
+        }
+    }
+
     /// <summary>Stops every clip that is playing.</summary>
     public void StopAll()
     {

@@ -51,12 +51,25 @@ internal sealed class AppHost : IDisposable
 
         var ui = new UiDispatcher(Application.Current.Dispatcher);
         Player = StartPlayer();
-        var presenter = new LibraryPresenter(Library, Messages, Player is { } player ? player.Play : null);
+        Library.Removing += (_, e) => Player?.StopClip(e.Clip.Id);
+        var presenter = new LibraryPresenter(
+            Library,
+            Messages,
+            Player is { } player ? player.Play : null,
+            Player is { } stopPlayer ? stopPlayer.StopAll : null,
+            Player is { } clipPlayer ? clipPlayer.StopClip : null);
         LoadLibrary(presenter);
-        var libraryPage = new LibraryViewModel(presenter, ui, ex => Log.Error("Adding sounds failed.", ex));
+
+        ConfirmDialogBridge? confirmBridge = null;
+        var libraryPage = new LibraryViewModel(
+            presenter,
+            ui,
+            (title, message, confirmLabel, onConfirm) => confirmBridge?.Show(title, message, confirmLabel, onConfirm),
+            ex => Log.Error("Adding sounds failed.", ex));
 
         var statusState = cableInputFound ? StatusCardState.Ready : StatusCardState.NoVirtualMic;
         var shell = new ShellViewModel(Messages, ui, StatusCardText.For(statusState, Settings.Current.NoiseCancellation), libraryPage);
+        confirmBridge = new ConfirmDialogBridge(shell);
 
         var bounds = WindowPlacement.Fit(Settings.Current.WindowBounds, ScreenWorkAreas.Get());
         var window = new MainWindow(shell, bounds);
@@ -170,4 +183,10 @@ internal sealed class AppHost : IDisposable
     private static string Version() =>
         Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
         ?? "unknown";
+
+    private sealed class ConfirmDialogBridge(ShellViewModel shell)
+    {
+        public void Show(string title, string message, string confirmLabel, Action onConfirm) =>
+            shell.ShowConfirm(title, message, confirmLabel, onConfirm);
+    }
 }

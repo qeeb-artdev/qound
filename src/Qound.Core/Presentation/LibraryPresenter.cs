@@ -1,5 +1,6 @@
 using Qound.Core.Audio;
 using Qound.Core.Library;
+using Qound.Core.Storage;
 
 namespace Qound.Core.Presentation;
 
@@ -22,6 +23,11 @@ public sealed class LibraryPresenter
     private readonly ClipLibrary library;
     private readonly MessageQueue messages;
     private readonly Func<ClipRequest, PlayOutcome>? play;
+    private readonly Action? stopAll;
+    private readonly Action<Guid>? stopClip;
+    private readonly object playbackGate = new();
+    private readonly List<ClipPlayback> activePlaybacks = [];
+    private bool lastPlaybackNoVirtualMic;
     private string searchText = "";
     private volatile string? importProgressText;
     private volatile ImportResult? lastImport;
@@ -29,16 +35,28 @@ public sealed class LibraryPresenter
     /// <param name="library">The loaded library.</param>
     /// <param name="messages">Where errors and information go (the message bar).</param>
     /// <param name="play">Plays a clip; null when no speaker could be opened.</param>
-    public LibraryPresenter(ClipLibrary library, MessageQueue messages, Func<ClipRequest, PlayOutcome>? play)
+    /// <param name="stopAll">Stops all playing clips.</param>
+    /// <param name="stopClip">Stops a specific clip before removal.</param>
+    public LibraryPresenter(
+        ClipLibrary library,
+        MessageQueue messages,
+        Func<ClipRequest, PlayOutcome>? play,
+        Action? stopAll = null,
+        Action<Guid>? stopClip = null)
     {
         this.library = library;
         this.messages = messages;
         this.play = play;
+        this.stopAll = stopAll;
+        this.stopClip = stopClip;
         library.Changed += (_, _) => RaiseChanged();
     }
 
     /// <summary>Raised after any change to what the page shows. See the class notes for the thread.</summary>
     public event EventHandler? Changed;
+
+    /// <summary>Raised when active playback starts or stops (possibly on an audio thread).</summary>
+    public event EventHandler? PlaybackChanged;
 
     /// <summary>The search box text. Filters the tiles as it changes.</summary>
     public string SearchText
@@ -105,6 +123,70 @@ public sealed class LibraryPresenter
 
     /// <summary>True when no speaker could be opened, so clips can't play.</summary>
     public bool CanPlay => play is not null;
+
+    /// <summary>The clip playback currently shown in the active tile and now playing bar, or null when idle.</summary>
+    public ClipPlayback? ActivePlayback
+    {
+        get
+        {
+            lock (playbackGate)
+            {
+                for (var i = activePlaybacks.Count - 1; i >= 0; i--)
+                {
+                    var candidate = activePlaybacks[i];
+                    if (!candidate.IsFinished && !candidate.IsStopped)
+                    {
+                        return candidate;
+                    }
+                }
+
+                return null;
+            }
+        }
+    }
+
+    /// <summary>True while a library clip is playing.</summary>
+    public bool IsPlaying => ActivePlayback is not null;
+
+    /// <summary>The id of the currently playing clip, or null when idle.</summary>
+    public Guid? PlayingClipId => ActivePlayback?.ClipId;
+
+    /// <summary>The current name of the playing clip (reflects renames mid-clip), or null when idle.</summary>
+    public string? PlayingClipName
+    {
+        get
+        {
+            if (ActivePlayback is not { } active)
+            {
+                return null;
+            }
+
+            return library.Clips.FirstOrDefault(c => c.Id == active.ClipId)?.Name ?? active.Name;
+        }
+    }
+
+    /// <summary>True when the active playback is also routed to the virtual mic.</summary>
+    public bool PlayingHasVirtualMic => ActivePlayback is not null && !lastPlaybackNoVirtualMic;
+
+    /// <summary>Current playback progress from 0 to 1.</summary>
+    public double PlaybackProgress => ActivePlayback?.Progress ?? 0d;
+
+    /// <summary>"0:01 / 0:02" while playing (or "0:01" when duration is unknown); empty when idle.</summary>
+    public string PlaybackTimeText
+    {
+        get
+        {
+            if (ActivePlayback is not { } active)
+            {
+                return "";
+            }
+
+            var position = active.Position;
+            return active.Duration is { } duration
+                ? TimeText.Progress(position, duration)
+                : TimeText.Clip(position);
+        }
+    }
 
     /// <summary>The Esc key in the search box: clears it.</summary>
     public void ClearSearch() => SearchText = "";
@@ -175,6 +257,10 @@ public sealed class LibraryPresenter
                 if (outcome.Started)
                 {
                     library.ClearCannotPlay(clip.Id);
+                    if (outcome.Playback is { } playback)
+                    {
+                        TrackPlayback(playback, outcome.VirtualMicMissing);
+                    }
                 }
 
                 break;
@@ -183,7 +269,155 @@ public sealed class LibraryPresenter
         return outcome;
     }
 
+    /// <summary>Stops every playing clip at once.</summary>
+    public void StopAll()
+    {
+        stopAll?.Invoke();
+        List<ClipPlayback> snapshot;
+        lock (playbackGate)
+        {
+            snapshot = activePlaybacks.ToList();
+        }
+
+        foreach (var playback in snapshot)
+        {
+            playback.Stop();
+        }
+
+        RaisePlaybackChanged();
+    }
+
+    /// <summary>Renames a clip. Empty names are ignored; failed saves show "Changes not saved".</summary>
+    public bool Rename(Guid id, string name) => ApplyEdit(library.Rename(id, name));
+
+    /// <summary>Updates the volume of any playing copy mid-clip without writing to disk.</summary>
+    public void PreviewVolume(Guid id, int percent)
+    {
+        var level = Math.Clamp(percent, 0, Clip.MaxVolumePercent) / 100f;
+        lock (playbackGate)
+        {
+            foreach (var playback in activePlaybacks)
+            {
+                if (playback.ClipId == id && !playback.IsFinished && !playback.IsStopped)
+                {
+                    playback.Volume = level;
+                }
+            }
+        }
+    }
+
+    /// <summary>Sets clip volume (0 to 150%), updates any playing copy, and saves.</summary>
+    public bool SetVolume(Guid id, int percent)
+    {
+        PreviewVolume(id, percent);
+        return ApplyEdit(library.SetVolume(id, percent));
+    }
+
+    /// <summary>Moves a clip to <paramref name="newIndex"/> and saves the order immediately.</summary>
+    public bool Move(Guid id, int newIndex) => ApplyEdit(library.Move(id, newIndex));
+
+    /// <summary>Stops the clip if playing and removes it (deletes Qound's copy only).</summary>
+    public bool Remove(Guid id)
+    {
+        stopClip?.Invoke(id);
+        List<ClipPlayback> matching;
+        lock (playbackGate)
+        {
+            matching = activePlaybacks.Where(p => p.ClipId == id).ToList();
+        }
+
+        foreach (var playback in matching)
+        {
+            playback.Stop();
+        }
+
+        return ApplyEdit(library.Remove(id));
+    }
+
+    /// <summary>
+    /// Returns Qound's copy path for Show in folder, or null (with the missing-file message) if the copy is gone.
+    /// </summary>
+    public string? PathForFolder(Guid id)
+    {
+        library.RefreshMissing();
+        var clip = library.Clips.FirstOrDefault(c => c.Id == id);
+        if (clip is null)
+        {
+            return null;
+        }
+
+        if (clip.IsMissing)
+        {
+            messages.ShowError(ClipMessages.FileMissing);
+            return null;
+        }
+
+        return library.FullPathOf(id);
+    }
+
+    private bool ApplyEdit(LibraryEdit edit)
+    {
+        if (edit == LibraryEdit.NotSaved)
+        {
+            messages.ShowError(StorageMessages.NotSaved);
+        }
+
+        return edit.Done;
+    }
+
+    private void TrackPlayback(ClipPlayback playback, bool noVirtualMic)
+    {
+        var added = false;
+        lock (playbackGate)
+        {
+            if (!playback.IsFinished)
+            {
+                activePlaybacks.Add(playback);
+                lastPlaybackNoVirtualMic = noVirtualMic;
+                added = true;
+            }
+        }
+
+        if (added)
+        {
+            playback.Finished += OnPlaybackFinished;
+            if (playback.IsFinished)
+            {
+                RemovePlayback(playback);
+            }
+            else
+            {
+                RaisePlaybackChanged();
+            }
+        }
+    }
+
+    private void OnPlaybackFinished(object? sender, EventArgs e)
+    {
+        if (sender is ClipPlayback playback)
+        {
+            playback.Finished -= OnPlaybackFinished;
+            RemovePlayback(playback);
+        }
+    }
+
+    private void RemovePlayback(ClipPlayback playback)
+    {
+        bool removed;
+        lock (playbackGate)
+        {
+            removed = activePlaybacks.Remove(playback);
+        }
+
+        if (removed)
+        {
+            RaisePlaybackChanged();
+        }
+    }
+
     private void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+
+    private void RaisePlaybackChanged() => PlaybackChanged?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Reports at once on the import thread (unlike Progress&lt;T&gt;); the app marshals Changed itself.</summary>
     private sealed class ProgressReporter(LibraryPresenter owner) : IProgress<ImportProgress>
