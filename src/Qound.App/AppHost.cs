@@ -86,11 +86,17 @@ internal sealed class AppHost : IDisposable
         voicePipeline.Source.Volume = Settings.Current.MicVoiceVolume / 100f;
 
         var (rnnoise, rnnoiseLoad) = RnnoiseSuppressor.TryCreate(AppContext.BaseDirectory);
+        var (deepFilter, dfLoad) = DeepFilterSuppressor.TryCreate(AppContext.BaseDirectory);
         standardNoiseAvailable = rnnoise is not null;
-        highQualityNoiseAvailable = false; // Piece 9 adds DeepFilterNet
+        highQualityNoiseAvailable = deepFilter is not null;
         if (!standardNoiseAvailable)
         {
             Log.Info($"RNNoise ({rnnoiseLoad.FullPath}) unavailable: {rnnoiseLoad.Status} ({rnnoiseLoad.Error}).");
+        }
+
+        if (!highQualityNoiseAvailable)
+        {
+            Log.Info($"DeepFilterNet ({dfLoad.FullPath}) unavailable: {dfLoad.Status} ({dfLoad.Error}).");
         }
 
         var noiseResolution = NoiseLevelResolver.Resolve(
@@ -98,11 +104,28 @@ internal sealed class AppHost : IDisposable
             standardNoiseAvailable,
             highQualityNoiseAvailable);
         effectiveNoiseLevel = noiseResolution.EffectiveLevel;
+        var watchdog = new CpuWatchdog(time);
+        HighQualityFallback? hqFallback = null;
         noiseSwitcher = new NoiseModeSwitcher(
             rnnoise,
-            highQuality: null,
+            deepFilter,
             effectiveNoiseLevel,
-            Settings.Current.NoiseStrength / 100f);
+            Settings.Current.NoiseStrength / 100f,
+            watchdog,
+            () => hqFallback?.Trigger());
+        hqFallback = new HighQualityFallback(
+            Settings,
+            Messages,
+            () => standardNoiseAvailable,
+            level =>
+            {
+                effectiveNoiseLevel = level;
+                noiseSwitcher.RequestMode(level);
+                if (deviceWatcher is not null)
+                {
+                    ui?.Post(() => UpdateStatusCard(deviceWatcher.Current));
+                }
+            });
         voicePipeline.Suppressor = noiseSwitcher.ProcessFrame;
         if (noiseResolution.Message is { } noiseMsg)
         {
